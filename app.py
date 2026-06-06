@@ -68,13 +68,186 @@ KEYWORD_RULES = {
 }
 
 
-def get_input_mode(has_image, has_text):
+STYLE_TEMPLATES = {
+    "自动匹配 / 不指定模板": None,
+    "日式清新冷色调": {
+        "name": "日式清新冷色调",
+        "scene": "生活方式、人像、空间、海边、健身房、干净商业图",
+        "mood": "清冷、通透、自然、空气感强",
+        "temperature": "偏冷",
+        "tint": "中性",
+        "exposure": "偏亮",
+        "contrast": "低",
+        "saturation": "低",
+        "style_advice": "降低整体饱和度，保留浅色高光和蓝青冷色环境，画面保持干净、轻盈、留白充足。",
+        "palette": ["#DCE7E8", "#AFC5CC", "#7E9EAA", "#F4F6F3", "#435A62"],
+        "keywords": ["日式清新", "冷色调", "自然光", "空气感", "干净背景", "低饱和蓝青"],
+        "negative_keywords": ["过度暖黄", "脏灰", "高饱和", "厚重阴影", "杂乱背景"],
+        "preserve": ["主体轮廓", "自然光方向", "干净空间", "浅色高光"],
+        "avoid": ["颜色过艳", "画面过暗", "背景杂物", "皮肤或主体偏青过度"],
+    },
+    "电影感低调青橙": {
+        "name": "电影感低调青橙",
+        "scene": "人像、街景、运动、夜景、剧情感商业视觉",
+        "mood": "低调、戏剧化、冷暖对比、电影氛围",
+        "temperature": "混合",
+        "tint": "中性",
+        "exposure": "偏暗",
+        "contrast": "高",
+        "saturation": "中",
+        "style_advice": "用青蓝阴影和暖橙高光形成冷暖分离，压低整体曝光，保留强烈明暗层次。",
+        "palette": ["#102B34", "#1E5C66", "#D9823B", "#F0B46C", "#0B1116"],
+        "keywords": ["电影感", "青橙色调", "低调", "强对比", "阴影偏青", "高光偏暖"],
+        "negative_keywords": ["平光", "灰蒙", "过曝", "肤色过橙", "对比不足"],
+        "preserve": ["主体脸部可读性", "轮廓光", "暗部氛围", "高光层次"],
+        "avoid": ["黑位压死", "高光死白", "色彩断层", "过度 HDR"],
+    },
+    "高级灰": {
+        "name": "高级灰",
+        "scene": "产品、空间、品牌视觉、人像、商业海报",
+        "mood": "克制、高级、安静、低饱和",
+        "temperature": "中性",
+        "tint": "中性",
+        "exposure": "正常",
+        "contrast": "中",
+        "saturation": "低",
+        "style_advice": "控制色彩数量，降低饱和度，强调灰阶层次和材质质感，避免强烈色彩抢主体。",
+        "palette": ["#D8D6CF", "#A7A9A5", "#737875", "#EEECE6", "#303437"],
+        "keywords": ["高级灰", "低饱和", "克制", "干净", "质感", "灰阶层次"],
+        "negative_keywords": ["廉价滤镜", "颜色杂乱", "过高饱和", "强烈偏色", "质感丢失"],
+        "preserve": ["材质纹理", "干净构图", "灰阶层次", "主体质感"],
+        "avoid": ["画面发脏", "灰到没有层次", "主体不清晰", "色彩过多"],
+    },
+    "柔光胶片": {
+        "name": "柔光胶片",
+        "scene": "人像、婚礼、生活记录、静物、旅行",
+        "mood": "柔和、怀旧、颗粒感、温柔",
+        "temperature": "偏暖",
+        "tint": "偏洋红",
+        "exposure": "正常",
+        "contrast": "低",
+        "saturation": "中",
+        "style_advice": "使用柔和高光、浅黑位和轻微颗粒感，颜色偏暖，整体反差不要过硬。",
+        "palette": ["#E9D2B8", "#C99474", "#9B6B5A", "#F2E8D8", "#4D403A"],
+        "keywords": ["柔光", "胶片感", "暖色", "浅黑位", "轻微颗粒", "温柔人像"],
+        "negative_keywords": ["过度锐化", "塑料皮肤", "强硬阴影", "高饱和橙色", "过度磨皮"],
+        "preserve": ["自然肤色", "柔和高光", "生活感", "轻微纹理"],
+        "avoid": ["锐化过强", "肤色蜡感", "噪点过脏", "反差过硬"],
+    },
+    "高端暗金色调": {
+        "name": "高端暗金色调",
+        "scene": "奢侈品、珠宝、酒类、商业人像、夜景空间",
+        "mood": "高级、神秘、暗调、金色点缀",
+        "temperature": "偏暖",
+        "tint": "中性",
+        "exposure": "偏暗",
+        "contrast": "高",
+        "saturation": "中",
+        "style_advice": "压低环境亮度，强化深黑与金色高光，让金色成为视觉焦点，同时保持主体质感。",
+        "palette": ["#12100D", "#3A2B1B", "#B8863B", "#E0B76E", "#6F522A"],
+        "keywords": ["暗金", "高端", "奢华", "深黑背景", "金色高光", "强质感"],
+        "negative_keywords": ["廉价金黄", "过曝金色", "背景杂乱", "灰雾感", "质感塑料"],
+        "preserve": ["主体轮廓", "金色高光", "深色背景", "材质反光"],
+        "avoid": ["金色过饱和", "黑位完全压死", "主体不清", "过度锐化"],
+    },
+    "山野自然纪实": {
+        "name": "山野自然纪实",
+        "scene": "户外、山野、露营、旅行、自然生活方式",
+        "mood": "自然、真实、松弛、纪实",
+        "temperature": "中性",
+        "tint": "偏绿",
+        "exposure": "正常",
+        "contrast": "中",
+        "saturation": "中",
+        "style_advice": "保留自然环境色，绿色不要过荧光，整体质感真实，像纪实摄影成片。",
+        "palette": ["#6F7D57", "#AFA17B", "#D7C8A5", "#48513E", "#8A6A4B"],
+        "keywords": ["山野", "自然", "纪实", "绿色", "土色", "真实光线"],
+        "negative_keywords": ["荧光绿", "过度 HDR", "天空过蓝", "皮肤偏绿", "假滤镜感"],
+        "preserve": ["自然环境", "真实纹理", "户外光线", "人物生活感"],
+        "avoid": ["绿色过艳", "画面太假", "过度清晰", "阴影不自然"],
+    },
+    "复古胶片暖色调": {
+        "name": "复古胶片暖色调",
+        "scene": "街拍、人像、旅行、咖啡馆、复古商业视觉",
+        "mood": "怀旧、温暖、柔和、颗粒感",
+        "temperature": "偏暖",
+        "tint": "偏洋红",
+        "exposure": "正常",
+        "contrast": "中",
+        "saturation": "中",
+        "style_advice": "偏暖色白平衡，加入柔和黄橙和轻微洋红，黑位略浅，形成怀旧胶片感。",
+        "palette": ["#D9A15F", "#B66D45", "#F0D7A7", "#7B4B36", "#3F302B"],
+        "keywords": ["复古", "胶片", "暖色", "浅黑位", "颗粒", "怀旧"],
+        "negative_keywords": ["过度橙黄", "肤色脏", "颜色断层", "高反差数码感", "锐化过强"],
+        "preserve": ["自然肤色", "暖色环境", "生活感", "胶片颗粒"],
+        "avoid": ["黄色污染", "暗部太脏", "饱和度失控", "肤色不自然"],
+    },
+    "赛博冷蓝霓虹": {
+        "name": "赛博冷蓝霓虹",
+        "scene": "夜景、科技视觉、舞台、潮流人像、游戏感海报",
+        "mood": "未来感、冷蓝、霓虹、高反差",
+        "temperature": "偏冷",
+        "tint": "偏洋红",
+        "exposure": "偏暗",
+        "contrast": "高",
+        "saturation": "高",
+        "style_advice": "保留暗部环境，用蓝紫霓虹和洋红点缀塑造未来感，注意主体边缘光和局部高亮。",
+        "palette": ["#081522", "#005CFF", "#14D8FF", "#B026FF", "#FF4FD8"],
+        "keywords": ["赛博", "冷蓝", "霓虹", "未来感", "高饱和", "夜景"],
+        "negative_keywords": ["白天平光", "低饱和", "霓虹溢出", "主体看不清", "杂乱灯牌"],
+        "preserve": ["主体轮廓", "霓虹光源", "暗部环境", "反光质感"],
+        "avoid": ["颜色糊成一片", "霓虹过曝", "主体丢失", "噪点过多"],
+    },
+    "极简干净白背景": {
+        "name": "极简干净白背景",
+        "scene": "产品图、电商、证件感人像、品牌视觉、干净海报",
+        "mood": "极简、明亮、干净、专业",
+        "temperature": "中性",
+        "tint": "中性",
+        "exposure": "偏亮",
+        "contrast": "低",
+        "saturation": "低",
+        "style_advice": "保持白背景干净，主体清晰，阴影柔和，颜色数量少，适合商业展示。",
+        "palette": ["#FFFFFF", "#F2F2EE", "#D9DAD6", "#B8BBB8", "#303233"],
+        "keywords": ["极简", "白背景", "干净", "商业", "柔和阴影", "低饱和"],
+        "negative_keywords": ["背景脏污", "杂物", "阴影过硬", "过曝丢细节", "颜色杂乱"],
+        "preserve": ["主体边缘", "产品材质", "白背景", "柔和阴影"],
+        "avoid": ["背景不纯", "主体发灰", "边缘毛糙", "过度磨皮或去质感"],
+    },
+    "暗调情绪人像": {
+        "name": "暗调情绪人像",
+        "scene": "人像、艺术照、情绪片、封面、私房或室内氛围",
+        "mood": "安静、深沉、情绪化、低调",
+        "temperature": "偏冷",
+        "tint": "中性",
+        "exposure": "偏暗",
+        "contrast": "高",
+        "saturation": "低",
+        "style_advice": "压低环境亮度，保留面部关键光和眼神，高光克制，暗部有层次而不是死黑。",
+        "palette": ["#111418", "#2D343A", "#55616A", "#A6A095", "#D8C8B5"],
+        "keywords": ["暗调人像", "情绪", "低饱和", "侧光", "深色背景", "克制高光"],
+        "negative_keywords": ["面部过暗", "黑位压死", "肤色灰脏", "背景杂乱", "眼神无光"],
+        "preserve": ["面部关键光", "眼神", "轮廓", "暗部层次"],
+        "avoid": ["主体不可读", "暗部死黑", "肤色失真", "过度锐化"],
+    },
+}
+
+
+def get_input_mode(has_image, has_text, has_template=False):
+    if has_image and has_text and has_template:
+        return "图片 + 文字 + 风格模板组合模式"
+    if has_image and has_template:
+        return "图片 + 风格模板组合模式"
+    if has_text and has_template:
+        return "文字 + 风格模板组合模式"
+    if has_template:
+        return "风格模板模式"
     if has_image and has_text:
-        return "模式 C：图片 + 文字组合模式"
+        return "图片 + 文字组合模式"
     if has_image:
-        return "模式 A：参考图片模式"
+        return "参考图片模式"
     if has_text:
-        return "模式 B：文字描述模式"
+        return "文字描述模式"
     return None
 
 
@@ -425,6 +598,65 @@ def build_suggested_palette(text_analysis):
     ]
 
 
+def hex_to_rgb(hex_value):
+    clean_hex = hex_value.lstrip("#")
+    return tuple(int(clean_hex[index : index + 2], 16) for index in (0, 2, 4))
+
+
+def template_to_palette(template):
+    colors = []
+    roles = ["建议主色", "建议辅助色", "建议高光色", "建议阴影色", "建议黑位"]
+
+    for index, hex_value in enumerate(template["palette"]):
+        rgb = hex_to_rgb(hex_value)
+        colors.append(
+            {
+                "rgb": rgb,
+                "hex": hex_value.upper(),
+                "description": describe_color(rgb),
+                "role": roles[index] if index < len(roles) else "建议颜色",
+                "temperature_family": classify_color_temperature(rgb),
+            }
+        )
+
+    return colors
+
+
+def template_to_style_estimate(template):
+    exposure = template["exposure"]
+    contrast = template["contrast"]
+    saturation = template["saturation"]
+
+    return {
+        "temperature": template["temperature"],
+        "tint": template["tint"],
+        "exposure": exposure,
+        "contrast": contrast,
+        "highlights": "压低" if exposure == "偏亮" or contrast == "高" else "建议保留",
+        "shadows": "抬起" if exposure == "偏暗" and contrast != "高" else "保留",
+        "whites": "明亮" if exposure == "偏亮" else "柔和" if contrast == "低" else "正常",
+        "blacks": "深黑" if exposure == "偏暗" or contrast == "高" else "浅黑" if contrast == "低" else "正常",
+        "texture": "柔和" if contrast == "低" else "强化" if contrast == "高" else "自然",
+        "clarity": contrast,
+        "dehaze": "明显" if contrast == "高" else "轻微" if contrast == "中" else "无",
+        "vibrance": "高" if saturation == "高" else "中" if saturation == "中" else "低",
+        "saturation": saturation,
+        "light_feel": "柔和自然光" if contrast == "低" else "方向感更强的光线" if contrast == "高" else "自然、有层次的光线",
+        "color_direction": template["style_advice"],
+    }
+
+
+def build_template_analysis(template):
+    if not template:
+        return None
+
+    return {
+        "template": template,
+        "style_estimate": template_to_style_estimate(template),
+        "palette": template_to_palette(template),
+    }
+
+
 def infer_text_style(text):
     matches = find_keyword_matches(text, KEYWORD_RULES)
 
@@ -559,7 +791,9 @@ def build_histogram_description(histogram):
     )
 
 
-def get_target_style(image_analysis=None, text_analysis=None):
+def get_target_style(image_analysis=None, text_analysis=None, template_analysis=None):
+    if template_analysis:
+        return template_analysis["style_estimate"]
     if text_analysis:
         return text_analysis["style_estimate"]
     if image_analysis:
@@ -588,7 +822,23 @@ def format_suggested_palette_for_prompt(suggested_palette):
     return "；".join(color_parts)
 
 
-def build_style_analysis(mode, image_analysis=None, text_analysis=None, user_text=""):
+def format_template_palette_for_prompt(template_analysis):
+    if not template_analysis:
+        return ""
+
+    return "；".join(
+        f"{color['role']}：{color['description']} {color['hex']} {format_rgb(color['rgb'])}"
+        for color in template_analysis["palette"]
+    )
+
+
+def build_style_analysis(
+    mode,
+    image_analysis=None,
+    text_analysis=None,
+    template_analysis=None,
+    user_text="",
+):
     lines = [
         f"当前使用{mode}。",
         "以下为基于像素或文字关键词的方向性估算，不等同于精确修图软件滑块数值。",
@@ -615,12 +865,39 @@ def build_style_analysis(mode, image_analysis=None, text_analysis=None, user_tex
             f"氛围关键词为{'、'.join(text_analysis['atmosphere'])}。"
         )
 
-    target = get_target_style(image_analysis, text_analysis)
+    if template_analysis:
+        template = template_analysis["template"]
+        lines.append(
+            f"风格模板：{template['name']}。适用场景：{template['scene']}。"
+            f"视觉氛围：{template['mood']}。"
+        )
+        lines.append(f"模板风格建议：{template['style_advice']}")
+        lines.append(f"模板关键词：{'、'.join(template['keywords'])}。")
+
+    target = get_target_style(image_analysis, text_analysis, template_analysis)
     if target:
         lines.append("风格方向：")
         lines.extend(build_style_lines(target))
 
-    if image_analysis and text_analysis:
+    if image_analysis and text_analysis and template_analysis:
+        lines.append(
+            "综合理解：图片是客观基础，文字是用户具体方向，模板是整体风格框架。"
+            "最终调色应保留上传图片的主体、构图、基础明暗关系和色彩结构，"
+            "再把文字需求融合到所选模板的视觉氛围与色板方向中。"
+        )
+    elif image_analysis and template_analysis:
+        lines.append(
+            "综合理解：图片分析提供原始客观基础，模板提供目标风格框架。"
+            "最终调色应保留上传图片的主体、构图、基础明暗关系，同时向所选模板风格调整。"
+        )
+    elif text_analysis and template_analysis:
+        lines.append(
+            "综合理解：文字描述提供具体需求，模板提供风格框架。"
+            "最终 prompt 应把用户描述落在模板的色彩、光线和氛围方向中。"
+        )
+    elif template_analysis:
+        lines.append("综合理解：这是基于所选模板生成的风格方向和提示词。")
+    elif image_analysis and text_analysis:
         lines.append(
             "综合理解：图片分析提供原始客观基础，文字描述提供目标风格方向。"
             "如果二者冲突，最终调色应保留图片主体、构图、基础光影和参考图色彩结构，"
@@ -640,13 +917,21 @@ def build_style_analysis(mode, image_analysis=None, text_analysis=None, user_tex
     return "\n".join(lines)
 
 
-def build_prompt(mode, image_analysis=None, text_analysis=None, user_text=""):
-    target = get_target_style(image_analysis, text_analysis)
+def build_prompt(
+    mode,
+    image_analysis=None,
+    text_analysis=None,
+    template_analysis=None,
+    user_text="",
+):
+    target = get_target_style(image_analysis, text_analysis, template_analysis)
     if target is None:
         return ""
 
     atmosphere = "自然"
-    if text_analysis:
+    if template_analysis:
+        atmosphere = template_analysis["template"]["mood"]
+    elif text_analysis:
         atmosphere = "、".join(text_analysis["atmosphere"])
     elif image_analysis:
         atmosphere = "基于参考图的真实色彩与光影氛围"
@@ -672,7 +957,39 @@ def build_prompt(mode, image_analysis=None, text_analysis=None, user_text=""):
             f"{format_suggested_palette_for_prompt(text_analysis['suggested_palette'])}。"
         )
 
-    if image_analysis and text_analysis:
+    template_prompt = ""
+    if template_analysis:
+        template = template_analysis["template"]
+        template_prompt = (
+            "模板融合段落："
+            f"所选模板为“{template['name']}”，适用场景包括{template['scene']}，"
+            f"视觉氛围为{template['mood']}。"
+            f"推荐色板为：{format_template_palette_for_prompt(template_analysis)}。"
+            f"模板关键词：{'、'.join(template['keywords'])}。"
+            f"风格方向：{template['style_advice']}。"
+            f"需要保留：{'、'.join(template['preserve'])}。"
+            f"需要避免：{'、'.join(template['avoid'])}。"
+        )
+
+    if image_analysis and text_analysis and template_analysis:
+        opening = (
+            "以上传图片为客观基础，保留原图主体、构图、透视关系、主要明暗结构、真实纹理和色彩比例；"
+            "以文字描述作为具体需求，以所选风格模板作为整体风格框架。"
+            "最终画面需要整合三者：保留图片基础，把文字方向落到模板色板、光线和氛围中。"
+        )
+    elif image_analysis and template_analysis:
+        opening = (
+            "以上传图片为原始基础，保留主体、构图、基础明暗关系、空间关系和主要色彩结构；"
+            "同时向所选风格模板调整，让参考图进入模板定义的视觉氛围。"
+        )
+    elif text_analysis and template_analysis:
+        opening = (
+            "以用户文字描述作为具体画面需求，以所选风格模板作为风格框架，"
+            "生成适合 image2 图像编辑或图像生成工作流的调色提示词。"
+        )
+    elif template_analysis:
+        opening = "根据所选风格模板生成完整摄影调色方向，用于 image2 图像编辑或图像生成工作流。"
+    elif image_analysis and text_analysis:
         opening = (
             "以参考图片为原始基础，保留原图主体、构图、透视关系、主要明暗结构、真实纹理和色彩比例；"
             "同时根据文字描述进行目标风格调整。"
@@ -686,7 +1003,8 @@ def build_prompt(mode, image_analysis=None, text_analysis=None, user_text=""):
     return (
         f"{opening}\n\n"
         f"{image_base}{text_target}\n"
-        f"{color_structure_prompt}{text_palette_prompt}\n\n"
+        f"{color_structure_prompt}{text_palette_prompt}\n"
+        f"{template_prompt}\n\n"
         "整体视觉氛围："
         f"画面应呈现{atmosphere}的气质，保持摄影感、真实光线和统一的调色逻辑，"
         "不要让风格变成简单滤镜，而要像修图软件精细处理调整后的成片。\n\n"
@@ -718,13 +1036,19 @@ def build_prompt(mode, image_analysis=None, text_analysis=None, user_text=""):
     )
 
 
-def build_negative_prompt():
-    return (
+def build_negative_prompt(template_analysis=None):
+    base_prompt = (
         "过曝, 欠曝, 高光死白, 黑位压死, 严重偏色, 脏灰色调, 色彩断层, "
         "过度锐化, 过度磨皮, 塑料质感, 不自然肤色, 主体变形, 五官变形, "
         "背景杂乱, 噪点过多, 低清晰度, 低质感, 过度 HDR, 风格不统一, "
         "不真实光线, 不合理阴影, AI 痕迹明显"
     )
+
+    if not template_analysis:
+        return base_prompt
+
+    template = template_analysis["template"]
+    return f"{base_prompt}, {', '.join(template['negative_keywords'])}, {', '.join(template['avoid'])}"
 
 
 def build_image_report_lines(image_analysis):
@@ -786,6 +1110,7 @@ def build_full_report(
     mode,
     image_analysis,
     text_analysis,
+    template_analysis,
     target_style,
     style_analysis,
     final_prompt,
@@ -806,6 +1131,32 @@ def build_full_report(
 
     if text_analysis:
         lines.extend(["## 文字推断结果", *build_text_report_lines(text_analysis), ""])
+
+    if template_analysis:
+        template = template_analysis["template"]
+        lines.extend(
+            [
+                "## 风格模板",
+                f"- 模板名称：{template['name']}",
+                f"- 适用场景：{template['scene']}",
+                f"- 视觉氛围：{template['mood']}",
+                f"- 推荐色温：{template['temperature']}",
+                f"- 推荐 Tint：{template['tint']}",
+                f"- 明度倾向：{template['exposure']}",
+                f"- 对比倾向：{template['contrast']}",
+                f"- 饱和度倾向：{template['saturation']}",
+                f"- 风格建议：{template['style_advice']}",
+                f"- Prompt 关键词：{'、'.join(template['keywords'])}",
+                f"- Negative prompt 关键词：{'、'.join(template['negative_keywords'])}",
+                f"- 适合保留：{'、'.join(template['preserve'])}",
+                f"- 应该避免：{'、'.join(template['avoid'])}",
+                "",
+                "### 模板推荐色板",
+            ]
+        )
+        for color in template_analysis["palette"]:
+            lines.append(f"- {color['role']}：{color['description']}，{color['hex']}，{format_rgb(color['rgb'])}")
+        lines.append("")
 
     palette_lines = build_palette_report_lines(image_analysis, text_analysis)
     if palette_lines:
@@ -888,6 +1239,19 @@ def show_color_palette(colors, show_proportion=True):
         show_color_swatch(color, show_proportion=show_proportion)
 
 
+def show_template_card(template_analysis):
+    template = template_analysis["template"]
+
+    st.write(f"**模板名称：** {template['name']}")
+    st.write(f"**适用场景：** {template['scene']}")
+    st.write(f"**视觉氛围：** {template['mood']}")
+    st.write(f"**风格方向：** {template['style_advice']}")
+    st.write(f"**模板提示词关键词：** {'、'.join(template['keywords'])}")
+    st.write(f"**模板避免项：** {'、'.join(template['negative_keywords'])}")
+    st.caption("模板色板为本地预设参考色，不是真实照片提取。")
+    show_color_palette(template_analysis["palette"], show_proportion=False)
+
+
 st.title("视觉风格提示词实验室 / Visual Style Prompt Lab")
 st.write("上传参考图或输入文字描述，生成风格分析和提示词。")
 st.caption("以下为基于像素或文字关键词的方向性估算，不等同于精确修图软件滑块数值。")
@@ -903,24 +1267,36 @@ text_description = st.text_area(
     height=120,
 )
 
+selected_template_name = st.selectbox(
+    "选择参考风格模板",
+    options=list(STYLE_TEMPLATES.keys()),
+)
+
 generate_button = st.button("生成分析", type="primary")
 
 if generate_button:
     has_image = uploaded_file is not None
     cleaned_text = text_description.strip()
     has_text = bool(cleaned_text)
-    mode = get_input_mode(has_image, has_text)
+    selected_template = STYLE_TEMPLATES[selected_template_name]
+    has_template = selected_template is not None
+    mode = get_input_mode(has_image, has_text, has_template)
 
     if mode is None:
-        st.warning("请至少上传一张参考图片，或输入一段文字描述。")
+        st.warning("请至少上传一张参考图片、输入一段文字描述，或选择一个参考风格模板。")
     else:
         image_analysis = analyze_image(uploaded_file) if has_image else None
         text_analysis = infer_text_style(cleaned_text) if has_text else None
-        target_style = get_target_style(image_analysis, text_analysis)
+        template_analysis = build_template_analysis(selected_template) if has_template else None
+        target_style = get_target_style(image_analysis, text_analysis, template_analysis)
 
         st.divider()
         st.subheader("当前模式")
         st.info(mode)
+
+        if template_analysis:
+            st.subheader("参考风格模板")
+            show_template_card(template_analysis)
 
         if image_analysis:
             st.subheader("图片基础分析结果")
@@ -971,19 +1347,22 @@ if generate_button:
             mode,
             image_analysis=image_analysis,
             text_analysis=text_analysis,
+            template_analysis=template_analysis,
             user_text=cleaned_text,
         )
         final_prompt = build_prompt(
             mode,
             image_analysis=image_analysis,
             text_analysis=text_analysis,
+            template_analysis=template_analysis,
             user_text=cleaned_text,
         )
-        negative_prompt = build_negative_prompt()
+        negative_prompt = build_negative_prompt(template_analysis)
         report_markdown = build_full_report(
             mode,
             image_analysis,
             text_analysis,
+            template_analysis,
             target_style,
             style_analysis,
             final_prompt,
