@@ -1,4 +1,7 @@
 import colorsys
+import json
+from pathlib import Path
+from urllib.parse import quote_plus
 
 import numpy as np
 import streamlit as st
@@ -11,6 +14,10 @@ st.set_page_config(
     page_icon="🎨",
     layout="centered",
 )
+
+PROJECT_ROOT = Path(__file__).parent
+TEMPLATE_ASSETS_DIR = PROJECT_ROOT / "assets" / "templates"
+PINTEREST_SEARCH_BASE_URL = "https://www.pinterest.com/search/pins/?q="
 
 
 KEYWORD_RULES = {
@@ -231,6 +238,194 @@ STYLE_TEMPLATES = {
         "avoid": ["主体不可读", "暗部死黑", "肤色失真", "过度锐化"],
     },
 }
+
+
+TEMPLATE_LOCAL_INFO = {
+    "日式清新冷色调": {
+        "template_id": "japanese_clean_cool",
+        "pinterest_keywords": "japanese clean cool tone photography natural light airy aesthetic",
+    },
+    "电影感低调青橙": {
+        "template_id": "cinematic_teal_orange",
+        "pinterest_keywords": "cinematic teal orange low key photography dramatic light",
+    },
+    "高级灰": {
+        "template_id": "premium_grey",
+        "pinterest_keywords": "luxury product photography grey background premium commercial lighting",
+    },
+    "柔光胶片": {
+        "template_id": "soft_light_film",
+        "pinterest_keywords": "soft light film photography warm portrait gentle grain aesthetic",
+    },
+    "高端暗金色调": {
+        "template_id": "luxury_dark_gold",
+        "pinterest_keywords": "luxury dark gold photography premium product lighting black background",
+    },
+    "山野自然纪实": {
+        "template_id": "mountain_natural_documentary",
+        "pinterest_keywords": "mountain outdoor documentary photography natural light earthy tones",
+    },
+    "复古胶片暖色调": {
+        "template_id": "vintage_warm_film",
+        "pinterest_keywords": "vintage warm film photography nostalgic grain golden tone",
+    },
+    "赛博冷蓝霓虹": {
+        "template_id": "cyber_cool_blue_neon",
+        "pinterest_keywords": "cyberpunk cool blue neon photography futuristic night portrait",
+    },
+    "极简干净白背景": {
+        "template_id": "minimal_clean_white",
+        "pinterest_keywords": "minimal clean white background product photography soft shadow",
+    },
+    "暗调情绪人像": {
+        "template_id": "dark_moody_portrait",
+        "pinterest_keywords": "dark moody portrait photography low key emotional lighting",
+    },
+}
+
+
+def build_pinterest_search_url(keywords):
+    return f"{PINTEREST_SEARCH_BASE_URL}{quote_plus(keywords)}"
+
+
+def get_template_folder(template):
+    return TEMPLATE_ASSETS_DIR / template["template_id"]
+
+
+def get_template_expected_cover_path(template):
+    return Path("assets") / "templates" / template["template_id"] / "cover.jpg"
+
+
+def get_template_cover_path(template):
+    template_folder = get_template_folder(template)
+    for file_name in ["cover.jpg", "cover.png", "cover.webp"]:
+        cover_path = template_folder / file_name
+        if cover_path.exists():
+            return cover_path
+    return None
+
+
+def load_template_metadata(template):
+    template_id = template.get("template_id")
+    if not template_id:
+        return {}
+
+    metadata_path = TEMPLATE_ASSETS_DIR / template_id / "metadata.json"
+    return read_metadata_file(metadata_path)
+
+
+def read_metadata_file(metadata_path):
+    if not metadata_path.exists():
+        return {}
+
+    try:
+        with metadata_path.open("r", encoding="utf-8") as metadata_file:
+            return json.load(metadata_file)
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def normalize_metadata_template(metadata):
+    template_id = metadata.get("template_id")
+    template_name = metadata.get("template_name") or metadata.get("name")
+    palette = metadata.get("palette")
+
+    if not template_id or not template_name or not palette:
+        return None
+
+    style_info = metadata.get("lightroom_style", {})
+    if not isinstance(style_info, dict):
+        style_info = {}
+
+    tags = metadata.get("tags", [])
+    suitable_for = metadata.get("suitable_for", [])
+    prompt_keywords = metadata.get("prompt_keywords", tags)
+    negative_keywords = metadata.get("negative_keywords", [])
+    preserve_elements = metadata.get("preserve_elements", [])
+    avoid_elements = metadata.get("avoid_elements", [])
+    description = metadata.get("description", "")
+
+    keywords_text = " ".join(prompt_keywords).lower()
+    if "冷" in keywords_text or "blue" in keywords_text or "冬" in keywords_text:
+        default_temperature = "偏冷"
+    elif "暖" in keywords_text or "orange" in keywords_text or "gold" in keywords_text or "秋" in keywords_text:
+        default_temperature = "偏暖"
+    else:
+        default_temperature = "中性"
+
+    if "高饱和" in keywords_text:
+        default_saturation = "高"
+    elif "低饱和" in keywords_text or "黑白" in keywords_text:
+        default_saturation = "低"
+    else:
+        default_saturation = "中"
+
+    return {
+        "template_id": template_id,
+        "name": template_name,
+        "template_name": template_name,
+        "tags": tags,
+        "description": description,
+        "scene": "、".join(suitable_for) if isinstance(suitable_for, list) else str(suitable_for),
+        "suitable_for": suitable_for,
+        "mood": description,
+        "temperature": style_info.get("temperature", default_temperature),
+        "tint": style_info.get("tint", "中性"),
+        "exposure": style_info.get("exposure", "正常"),
+        "contrast": style_info.get("contrast", "中"),
+        "saturation": style_info.get("saturation", default_saturation),
+        "style_advice": style_info.get("style_advice", description),
+        "lightroom_style": style_info,
+        "palette": palette,
+        "keywords": prompt_keywords,
+        "prompt_keywords": prompt_keywords,
+        "negative_keywords": negative_keywords,
+        "preserve": preserve_elements,
+        "preserve_elements": preserve_elements,
+        "avoid": avoid_elements,
+        "avoid_elements": avoid_elements,
+        "manual_reference_instruction": metadata.get("manual_reference_instruction", ""),
+        "pinterest_keywords": metadata.get("pinterest_keywords", ""),
+        "pinterest_search_url": metadata.get("pinterest_search_url", ""),
+    }
+
+
+def enrich_style_templates():
+    for template_name, template in STYLE_TEMPLATES.items():
+        if template is None:
+            continue
+
+        local_info = TEMPLATE_LOCAL_INFO.get(template_name, {})
+        template.update(local_info)
+
+        metadata = load_template_metadata(template)
+        if metadata:
+            normalized_template = normalize_metadata_template(metadata)
+            template.update(normalized_template or metadata)
+
+        keywords = template.get("pinterest_keywords", "")
+        template["pinterest_search_url"] = template.get("pinterest_search_url") or build_pinterest_search_url(keywords)
+        template["expected_cover_path"] = str(get_template_expected_cover_path(template)).replace("\\", "/")
+
+    if not TEMPLATE_ASSETS_DIR.exists():
+        return
+
+    for metadata_path in TEMPLATE_ASSETS_DIR.glob("*/metadata.json"):
+        metadata = read_metadata_file(metadata_path)
+        normalized_template = normalize_metadata_template(metadata)
+        if not normalized_template:
+            continue
+
+        template_name = normalized_template["name"]
+        if template_name in STYLE_TEMPLATES:
+            STYLE_TEMPLATES[template_name].update(normalized_template)
+        else:
+            STYLE_TEMPLATES[template_name] = normalized_template
+
+        template = STYLE_TEMPLATES[template_name]
+        keywords = template.get("pinterest_keywords", "")
+        template["pinterest_search_url"] = template.get("pinterest_search_url") or build_pinterest_search_url(keywords)
+        template["expected_cover_path"] = str(get_template_expected_cover_path(template)).replace("\\", "/")
 
 
 def get_input_mode(has_image, has_text, has_template=False):
@@ -654,6 +849,7 @@ def build_template_analysis(template):
         "template": template,
         "style_estimate": template_to_style_estimate(template),
         "palette": template_to_palette(template),
+        "cover_path": get_template_cover_path(template),
     }
 
 
@@ -973,17 +1169,20 @@ def build_prompt(
 
     if image_analysis and text_analysis and template_analysis:
         opening = (
+            "基于当前分析结果，向该模板风格继续调整。"
             "以上传图片为客观基础，保留原图主体、构图、透视关系、主要明暗结构、真实纹理和色彩比例；"
             "以文字描述作为具体需求，以所选风格模板作为整体风格框架。"
             "最终画面需要整合三者：保留图片基础，把文字方向落到模板色板、光线和氛围中。"
         )
     elif image_analysis and template_analysis:
         opening = (
+            "基于当前分析结果，向该模板风格继续调整。"
             "以上传图片为原始基础，保留主体、构图、基础明暗关系、空间关系和主要色彩结构；"
             "同时向所选风格模板调整，让参考图进入模板定义的视觉氛围。"
         )
     elif text_analysis and template_analysis:
         opening = (
+            "基于当前分析结果，向该模板风格继续调整。"
             "以用户文字描述作为具体画面需求，以所选风格模板作为风格框架，"
             "生成适合 image2 图像编辑或图像生成工作流的调色提示词。"
         )
@@ -1252,6 +1451,212 @@ def show_template_card(template_analysis):
     show_color_palette(template_analysis["palette"], show_proportion=False)
 
 
+def initialize_session_state():
+    defaults = {
+        "image_analysis": None,
+        "text_analysis": None,
+        "current_template_analysis": None,
+        "current_mode": None,
+        "style_analysis": "",
+        "final_prompt": "",
+        "negative_prompt": "",
+        "has_analysis": False,
+        "user_text": "",
+    }
+
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+def save_analysis_result(mode, image_analysis, text_analysis, template_analysis, user_text):
+    target_style = get_target_style(image_analysis, text_analysis, template_analysis)
+    style_analysis = build_style_analysis(
+        mode,
+        image_analysis=image_analysis,
+        text_analysis=text_analysis,
+        template_analysis=template_analysis,
+        user_text=user_text,
+    )
+    final_prompt = build_prompt(
+        mode,
+        image_analysis=image_analysis,
+        text_analysis=text_analysis,
+        template_analysis=template_analysis,
+        user_text=user_text,
+    )
+    negative_prompt = build_negative_prompt(template_analysis)
+
+    st.session_state.image_analysis = image_analysis
+    st.session_state.text_analysis = text_analysis
+    st.session_state.current_template_analysis = template_analysis
+    st.session_state.current_mode = mode
+    st.session_state.style_analysis = style_analysis
+    st.session_state.final_prompt = final_prompt
+    st.session_state.negative_prompt = negative_prompt
+    st.session_state.has_analysis = True
+    st.session_state.user_text = user_text
+
+    return target_style
+
+
+def render_analysis_results():
+    image_analysis = st.session_state.image_analysis
+    text_analysis = st.session_state.text_analysis
+    template_analysis = st.session_state.current_template_analysis
+    target_style = get_target_style(image_analysis, text_analysis, template_analysis)
+
+    st.divider()
+    st.subheader("当前模式")
+    st.info(st.session_state.current_mode)
+
+    if template_analysis:
+        st.info(f"当前套用模板：{template_analysis['template']['name']}")
+
+    if image_analysis:
+        st.subheader("图片基础分析结果")
+        st.image(image_analysis["image"], caption="参考图片预览", use_container_width=True)
+        st.write(f"图片宽高：{image_analysis['width']} x {image_analysis['height']}")
+        st.write(f"平均 RGB：{format_rgb(image_analysis['average_rgb'])}")
+        st.write(f"平均亮度估算：{image_analysis['style_estimate']['average_brightness']}")
+        st.write(f"亮度标准差估算：{image_analysis['style_estimate']['contrast_value']}")
+        st.write(f"平均饱和度估算：{image_analysis['style_estimate']['saturation_value']}")
+
+        st.subheader("主色提取与色卡")
+        st.caption("主色来自本地像素采样与 KMeans 聚类，比例为近似估算。")
+        show_color_palette(image_analysis["dominant_colors"], show_proportion=True)
+
+        st.subheader("颜色结构说明")
+        st.write(image_analysis["color_structure"])
+
+    if text_analysis:
+        st.subheader("文字推断结果")
+        st.caption("文字模式属于推断型分析，不包含真实 RGB、直方图或颜色占比。")
+        st.write(f"色温：{text_analysis['color_temperature']}")
+        st.write(f"Tint：{text_analysis['tint']}")
+        st.write(f"色调：{text_analysis['tone']}")
+        st.write(f"明度倾向：{text_analysis['brightness']}")
+        st.write(f"对比倾向：{text_analysis['contrast']}")
+        st.write(f"氛围关键词：{'、'.join(text_analysis['atmosphere'])}")
+
+        with st.expander("查看命中的关键词"):
+            show_keyword_matches(text_analysis["matches"])
+
+        if not image_analysis and not template_analysis:
+            st.subheader("推断型建议色板")
+            st.caption("这是根据文字关键词生成的建议色板，不是真实像素提取，也不代表真实颜色占比。")
+            show_color_palette(text_analysis["suggested_palette"], show_proportion=False)
+
+    if target_style:
+        st.subheader("风格估算建议")
+        st.caption("以下为方向性估算，不等同于精确修图软件滑块数值。")
+        if template_analysis and (image_analysis or text_analysis):
+            st.write("当前结果已基于图片/文字分析，向所选模板风格继续调整。")
+        elif image_analysis and text_analysis:
+            st.write("组合模式中，下方建议以文字描述作为目标方向，图片分析作为原始参考基础。")
+        show_style_suggestions(target_style)
+
+    if image_analysis:
+        st.subheader("直方图 / 吨调趋势说明")
+        st.text(build_histogram_description(image_analysis["style_estimate"]["histogram"]))
+
+    st.subheader("生成的中文风格分析")
+    st.text_area("分析结果", value=st.session_state.style_analysis, height=340)
+
+    st.subheader("最终详细提示词")
+    st.text_area("可复制 prompt", value=st.session_state.final_prompt, height=480)
+    with st.expander("复制友好版 prompt"):
+        st.caption("展开后可使用代码块右上角的复制按钮，或直接选中文本复制。")
+        st.code(st.session_state.final_prompt, language="text")
+
+    st.subheader("Negative prompt / 避免项")
+    st.text_area("可复制 negative prompt", value=st.session_state.negative_prompt, height=160)
+
+
+def render_template_gallery():
+    st.divider()
+    st.subheader("模板图库 / 风格灵感区")
+
+    st.markdown(
+        """
+        <style>
+            .template-palette {
+                display: flex;
+                height: 96px;
+                overflow: hidden;
+                border-radius: 8px;
+                margin-bottom: 10px;
+                border: 1px solid rgba(0, 0, 0, 0.12);
+            }
+            .template-color {
+                flex: 1;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("如何手动添加参考图"):
+        st.write(
+            "将图片保存到对应模板文件夹，并命名为 "
+            "`cover.jpg`、`cover.png` 或 `cover.webp`，刷新页面后即可显示。"
+        )
+
+    template_items = [
+        (name, template)
+        for name, template in STYLE_TEMPLATES.items()
+        if template is not None
+    ]
+
+    for row_start in range(0, len(template_items), 3):
+        columns = st.columns(3)
+        for column, (template_name, template) in zip(columns, template_items[row_start : row_start + 3]):
+            with column:
+                cover_path = get_template_cover_path(template)
+                palette_html = "".join(
+                    f'<div class="template-color" style="background:{hex_value};"></div>'
+                    for hex_value in template["palette"]
+                )
+                display_tags = " / ".join(template.get("tags") or template["keywords"][:3])
+
+                if cover_path:
+                    st.image(str(cover_path), use_container_width=True)
+                else:
+                    st.markdown(f'<div class="template-palette">{palette_html}</div>', unsafe_allow_html=True)
+
+                st.markdown(f"**{template_name}**")
+                st.caption(display_tags)
+
+                if st.button("使用此模板", key=f"use_template_{template_name}", use_container_width=True):
+                    template_analysis = build_template_analysis(template)
+                    image_analysis = st.session_state.image_analysis if st.session_state.has_analysis else None
+                    text_analysis = st.session_state.text_analysis if st.session_state.has_analysis else None
+                    user_text = st.session_state.user_text if st.session_state.has_analysis else ""
+                    mode = get_input_mode(
+                        image_analysis is not None,
+                        text_analysis is not None,
+                        True,
+                    )
+                    save_analysis_result(
+                        mode,
+                        image_analysis,
+                        text_analysis,
+                        template_analysis,
+                        user_text,
+                    )
+                    st.rerun()
+
+                if template.get("pinterest_keywords"):
+                    st.link_button(
+                        "在 Pinterest 搜索类似风格",
+                        template["pinterest_search_url"],
+                        use_container_width=True,
+                    )
+
+
+enrich_style_templates()
+initialize_session_state()
+
 st.title("视觉风格提示词实验室 / Visual Style Prompt Lab")
 st.write("上传参考图或输入文字描述，生成风格分析和提示词。")
 st.caption("以下为基于像素或文字关键词的方向性估算，不等同于精确修图软件滑块数值。")
@@ -1267,136 +1672,28 @@ text_description = st.text_area(
     height=120,
 )
 
-selected_template_name = st.selectbox(
-    "选择参考风格模板",
-    options=list(STYLE_TEMPLATES.keys()),
-)
-
 generate_button = st.button("生成分析", type="primary")
 
 if generate_button:
     has_image = uploaded_file is not None
     cleaned_text = text_description.strip()
     has_text = bool(cleaned_text)
-    selected_template = STYLE_TEMPLATES[selected_template_name]
-    has_template = selected_template is not None
-    mode = get_input_mode(has_image, has_text, has_template)
+    mode = get_input_mode(has_image, has_text)
 
     if mode is None:
-        st.warning("请至少上传一张参考图片、输入一段文字描述，或选择一个参考风格模板。")
+        st.warning("请至少上传一张参考图片，或输入一段文字描述。也可以在页面底部直接使用模板生成基准提示词。")
     else:
         image_analysis = analyze_image(uploaded_file) if has_image else None
         text_analysis = infer_text_style(cleaned_text) if has_text else None
-        template_analysis = build_template_analysis(selected_template) if has_template else None
-        target_style = get_target_style(image_analysis, text_analysis, template_analysis)
-
-        st.divider()
-        st.subheader("当前模式")
-        st.info(mode)
-
-        if template_analysis:
-            st.subheader("参考风格模板")
-            show_template_card(template_analysis)
-
-        if image_analysis:
-            st.subheader("图片基础分析结果")
-            st.image(image_analysis["image"], caption="参考图片预览", use_container_width=True)
-            st.write(f"图片宽高：{image_analysis['width']} x {image_analysis['height']}")
-            st.write(f"平均 RGB：{format_rgb(image_analysis['average_rgb'])}")
-            st.write(f"平均亮度估算：{image_analysis['style_estimate']['average_brightness']}")
-            st.write(f"亮度标准差估算：{image_analysis['style_estimate']['contrast_value']}")
-            st.write(f"平均饱和度估算：{image_analysis['style_estimate']['saturation_value']}")
-
-            st.subheader("主色提取与色卡")
-            st.caption("主色来自本地像素采样与 KMeans 聚类，比例为近似估算。")
-            show_color_palette(image_analysis["dominant_colors"], show_proportion=True)
-
-            st.subheader("颜色结构说明")
-            st.write(image_analysis["color_structure"])
-
-        if text_analysis:
-            st.subheader("文字推断结果")
-            st.caption("文字模式属于推断型分析，不包含真实 RGB、直方图或颜色占比。")
-            st.write(f"色温：{text_analysis['color_temperature']}")
-            st.write(f"Tint：{text_analysis['tint']}")
-            st.write(f"色调：{text_analysis['tone']}")
-            st.write(f"明度倾向：{text_analysis['brightness']}")
-            st.write(f"对比倾向：{text_analysis['contrast']}")
-            st.write(f"氛围关键词：{'、'.join(text_analysis['atmosphere'])}")
-
-            with st.expander("查看命中的关键词"):
-                show_keyword_matches(text_analysis["matches"])
-
-            if not image_analysis:
-                st.subheader("推断型建议色板")
-                st.caption("这是根据文字关键词生成的建议色板，不是真实像素提取，也不代表真实颜色占比。")
-                show_color_palette(text_analysis["suggested_palette"], show_proportion=False)
-
-        if target_style:
-            st.subheader("风格估算建议")
-            st.caption("以下为方向性估算，不等同于精确修图软件滑块数值。")
-            if image_analysis and text_analysis:
-                st.write("组合模式中，下方建议以文字描述作为目标方向，图片分析作为原始参考基础。")
-            show_style_suggestions(target_style)
-
-        if image_analysis:
-            st.subheader("直方图 / 吨调趋势说明")
-            st.text(build_histogram_description(image_analysis["style_estimate"]["histogram"]))
-
-        style_analysis = build_style_analysis(
-            mode,
-            image_analysis=image_analysis,
-            text_analysis=text_analysis,
-            template_analysis=template_analysis,
-            user_text=cleaned_text,
-        )
-        final_prompt = build_prompt(
-            mode,
-            image_analysis=image_analysis,
-            text_analysis=text_analysis,
-            template_analysis=template_analysis,
-            user_text=cleaned_text,
-        )
-        negative_prompt = build_negative_prompt(template_analysis)
-        report_markdown = build_full_report(
+        save_analysis_result(
             mode,
             image_analysis,
             text_analysis,
-            template_analysis,
-            target_style,
-            style_analysis,
-            final_prompt,
-            negative_prompt,
+            None,
+            cleaned_text,
         )
 
-        st.subheader("生成的中文风格分析")
-        st.text_area("分析结果", value=style_analysis, height=340)
+if st.session_state.has_analysis:
+    render_analysis_results()
 
-        st.subheader("最终详细提示词")
-        st.text_area("可复制 prompt", value=final_prompt, height=480)
-        with st.expander("复制友好版 prompt"):
-            st.caption("展开后可使用代码块右上角的复制按钮，或直接选中文本复制。")
-            st.code(final_prompt, language="text")
-
-        st.subheader("Negative prompt / 避免项")
-        st.text_area("可复制 negative prompt", value=negative_prompt, height=160)
-
-        st.subheader("导出分析报告")
-        st.caption("报告只包含当前页面的文本分析结果，不包含原始图片文件。")
-        download_column_md, download_column_txt = st.columns(2)
-        with download_column_md:
-            st.download_button(
-                "下载 Markdown 报告",
-                data=report_markdown,
-                file_name="visual_style_report.md",
-                mime="text/markdown",
-                use_container_width=True,
-            )
-        with download_column_txt:
-            st.download_button(
-                "下载 TXT 报告",
-                data=report_markdown,
-                file_name="visual_style_report.txt",
-                mime="text/plain",
-                use_container_width=True,
-            )
+render_template_gallery()

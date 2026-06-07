@@ -1,0 +1,21 @@
+{
+  "template_id": "sunset_orange_glow",
+  "template_name": "日出日落霞光：高饱和橙色调",
+  "tags": ["日出", "日落", "霞光", "高饱和橙色", "暖色天空", "戏剧光"],
+  "description": "日出、日落、霞光、高饱和橙色、暖色天空、强氛围、浪漫、戏剧光。",
+  "suitable_for": ["风景", "海边", "山野", "旅行", "人像剪影", "情绪大片"],
+  "palette": ["#FF7A1A", "#F7B13D", "#C8421E", "#5F2430", "#1E2535"],
+  "lightroom_style": {
+    "temperature": "偏暖",
+    "tint": "偏洋红",
+    "exposure": "正常",
+    "contrast": "高",
+    "saturation": "高",
+    "style_advice": "强化霞光和橙色天空，保留高饱和暖色氛围，同时控制高光不过曝、暗部不死黑。"
+  },
+  "prompt_keywords": ["sunset orange glow", "sunrise", "dramatic warm sky", "high saturation orange", "romantic light", "silhouette"],
+  "negative_keywords": ["blown out sky", "muddy orange", "oversaturated skin", "flat sunset", "fake HDR"],
+  "preserve_elements": ["天空层次", "霞光", "暖色反射", "剪影轮廓", "浪漫氛围"],
+  "avoid_elements": ["天空死白", "橙色糊成一片", "肤色过橙", "暗部压死"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/sunset_orange_glow/cover.jpg 或 cover.png 或 cover.webp"
+}

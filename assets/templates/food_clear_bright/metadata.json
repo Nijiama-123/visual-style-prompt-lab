@@ -1,0 +1,21 @@
+{
+  "template_id": "food_clear_bright",
+  "template_name": "食物：清透明亮",
+  "tags": ["食物摄影", "清透", "明亮", "自然光", "干净背景", "新鲜感"],
+  "description": "食物摄影、清透、明亮、自然光、干净背景、轻盈、食材新鲜感。",
+  "suitable_for": ["餐厅菜单", "私厨菜品", "饮品", "甜品", "生活方式食物图"],
+  "palette": ["#FFF8E8", "#F7DFA6", "#B8D9A7", "#F28C7A", "#7C5A3A"],
+  "lightroom_style": {
+    "temperature": "偏暖",
+    "tint": "中性",
+    "exposure": "偏亮",
+    "contrast": "中",
+    "saturation": "中",
+    "style_advice": "增强自然光和食材新鲜感，背景保持干净，高光柔和，颜色鲜活但不过度饱和。"
+  },
+  "prompt_keywords": ["food photography", "clear bright", "natural light", "fresh ingredients", "clean background", "soft highlights"],
+  "negative_keywords": ["greasy look", "dirty plate", "harsh flash", "over saturated food", "flat dull color"],
+  "preserve_elements": ["食材纹理", "自然高光", "餐具质感", "干净背景", "新鲜颜色"],
+  "avoid_elements": ["食物油腻感", "背景杂乱", "颜色过艳", "阴影过硬"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/food_clear_bright/cover.jpg 或 cover.png 或 cover.webp"
+}

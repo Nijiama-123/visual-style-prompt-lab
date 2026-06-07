@@ -1,0 +1,21 @@
+{
+  "template_id": "london_golden_portrait",
+  "template_name": "高级感人物：London 金色调",
+  "tags": ["高级感人物", "伦敦街头", "金色调", "暖高光", "低饱和", "时装感"],
+  "description": "高级感人物、伦敦街头、金色调、暖高光、低饱和、时装感、城市质感。",
+  "suitable_for": ["人像", "时尚街拍", "生活方式", "城市旅拍"],
+  "palette": ["#B88A4A", "#D7B06A", "#6F6257", "#2E3338", "#E6D6BB"],
+  "lightroom_style": {
+    "temperature": "偏暖",
+    "tint": "中性",
+    "exposure": "正常",
+    "contrast": "中",
+    "saturation": "低",
+    "style_advice": "保留城市灰阶质感，用低饱和金色高光提升高级感，人物肤色自然，整体时装街拍气质。"
+  },
+  "prompt_keywords": ["London golden portrait", "fashion street portrait", "warm highlights", "muted tones", "premium city texture"],
+  "negative_keywords": ["cheap yellow filter", "over orange skin", "messy street background", "flat fashion look", "plastic skin"],
+  "preserve_elements": ["人物轮廓", "城市背景质感", "暖高光", "时装感", "自然肤色"],
+  "avoid_elements": ["金色过艳", "肤色偏黄", "背景杂乱", "人物质感塑料"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/london_golden_portrait/cover.jpg 或 cover.png 或 cover.webp"
+}

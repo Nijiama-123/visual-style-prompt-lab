@@ -1,0 +1,21 @@
+{
+  "template_id": "spring_fresh",
+  "template_name": "春季",
+  "tags": ["春季", "清新", "嫩绿", "浅粉", "柔光", "空气感"],
+  "description": "春季、清新、嫩绿、浅粉、柔光、轻盈、空气感。",
+  "suitable_for": ["人像", "风景", "生活方式", "花草", "校园感照片"],
+  "palette": ["#EAF4D3", "#BFDFA7", "#F6C9D4", "#FFF4E8", "#8CBF9A"],
+  "lightroom_style": {
+    "temperature": "中性",
+    "tint": "偏绿",
+    "exposure": "偏亮",
+    "contrast": "低",
+    "saturation": "中",
+    "style_advice": "保持明亮轻盈的曝光，降低硬阴影，加入嫩绿与浅粉，营造春季柔光和空气感。"
+  },
+  "prompt_keywords": ["spring fresh", "soft light", "pastel green", "pale pink", "airy", "clean lifestyle"],
+  "negative_keywords": ["heavy shadows", "dirty green", "over saturated pink", "dark mood", "harsh contrast"],
+  "preserve_elements": ["自然光", "轻盈高光", "花草细节", "清新肤色", "干净背景"],
+  "avoid_elements": ["颜色过艳", "绿色发脏", "阴影过重", "画面沉闷"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/spring_fresh/cover.jpg 或 cover.png 或 cover.webp"
+}

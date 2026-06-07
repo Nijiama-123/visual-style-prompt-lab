@@ -1,0 +1,21 @@
+{
+  "template_id": "winter_cold",
+  "template_name": "冬季",
+  "tags": ["冬季", "冷白", "蓝灰", "低饱和", "清冷", "克制"],
+  "description": "冬季、冷白、蓝灰、低饱和、清冷、克制、安静。",
+  "suitable_for": ["雪景", "冷色人像", "城市冬日", "极简画面"],
+  "palette": ["#F1F5F6", "#C8D6DD", "#8DA5B2", "#5F7480", "#26343C"],
+  "lightroom_style": {
+    "temperature": "偏冷",
+    "tint": "中性",
+    "exposure": "正常",
+    "contrast": "低",
+    "saturation": "低",
+    "style_advice": "保持冷白与蓝灰色彩，压低饱和度，保留安静克制的冬季氛围，避免过暖和过艳。"
+  },
+  "prompt_keywords": ["winter cold", "cool white", "blue grey", "muted", "minimal", "quiet mood"],
+  "negative_keywords": ["warm yellow cast", "dirty snow", "over saturated blue", "harsh black", "cluttered background"],
+  "preserve_elements": ["冷白高光", "蓝灰阴影", "雪景细节", "安静留白"],
+  "avoid_elements": ["雪地死白", "蓝色过艳", "画面发脏", "主体不可读"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/winter_cold/cover.jpg 或 cover.png 或 cover.webp"
+}

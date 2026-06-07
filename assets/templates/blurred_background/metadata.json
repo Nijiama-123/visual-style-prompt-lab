@@ -1,0 +1,21 @@
+{
+  "template_id": "blurred_background",
+  "template_name": "模糊背景",
+  "tags": ["浅景深", "背景虚化", "主体突出", "柔和光斑", "镜头感", "干净空间"],
+  "description": "浅景深、背景虚化、主体突出、柔和光斑、镜头感、干净空间。",
+  "suitable_for": ["人像", "产品", "花草", "宠物", "细节特写"],
+  "palette": ["#E7DFD2", "#B8C2AA", "#7E8A73", "#D6B79A", "#4C4C45"],
+  "lightroom_style": {
+    "temperature": "中性",
+    "tint": "中性",
+    "exposure": "正常",
+    "contrast": "中",
+    "saturation": "中",
+    "style_advice": "突出主体清晰度，背景保持柔和虚化和干净色块，保留镜头感和柔和光斑。"
+  },
+  "prompt_keywords": ["shallow depth of field", "blurred background", "bokeh", "subject separation", "soft lens look", "clean space"],
+  "negative_keywords": ["busy background", "subject blur", "over sharpened bokeh", "messy colors", "flat depth"],
+  "preserve_elements": ["主体清晰", "背景虚化", "柔和光斑", "空间层次", "镜头感"],
+  "avoid_elements": ["主体也被虚化", "背景杂乱", "边缘抠图感", "光斑过假"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/blurred_background/cover.jpg 或 cover.png 或 cover.webp"
+}

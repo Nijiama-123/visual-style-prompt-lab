@@ -1,0 +1,21 @@
+{
+  "template_id": "summer_bright",
+  "template_name": "夏季",
+  "tags": ["夏季", "明亮", "阳光", "蓝天", "清透", "高明度"],
+  "description": "夏季、明亮、阳光、蓝天、清透、高明度、轻微高饱和。",
+  "suitable_for": ["海边", "旅行", "户外", "人像", "运动", "清爽生活方式"],
+  "palette": ["#80C8F6", "#F8E38D", "#FFFFFF", "#43B9A8", "#F59F6B"],
+  "lightroom_style": {
+    "temperature": "中性",
+    "tint": "中性",
+    "exposure": "偏亮",
+    "contrast": "中",
+    "saturation": "高",
+    "style_advice": "提高整体明度，保留蓝天和阳光感，轻微增加鲜艳度，让画面清透、明快但不过曝。"
+  },
+  "prompt_keywords": ["summer bright", "sunny", "blue sky", "clear tone", "high key", "fresh outdoor"],
+  "negative_keywords": ["overexposed sky", "muddy color", "dull light", "heavy vignette", "grey skin"],
+  "preserve_elements": ["蓝天", "阳光方向", "清透高光", "运动感", "自然肤色"],
+  "avoid_elements": ["天空死白", "颜色发灰", "饱和度失控", "皮肤过红"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/summer_bright/cover.jpg 或 cover.png 或 cover.webp"
+}

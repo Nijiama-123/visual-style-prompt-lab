@@ -1,0 +1,21 @@
+{
+  "template_id": "autumn_warm",
+  "template_name": "秋季",
+  "tags": ["秋季", "暖棕", "橙黄", "低饱和", "胶片感", "怀旧"],
+  "description": "秋季、暖棕、橙黄、低饱和、胶片感、柔和阴影、怀旧。",
+  "suitable_for": ["街景", "人像", "咖啡馆", "落叶", "复古生活方式"],
+  "palette": ["#C47A3D", "#D9A85F", "#8A5A3C", "#EAD3A2", "#4C382B"],
+  "lightroom_style": {
+    "temperature": "偏暖",
+    "tint": "偏洋红",
+    "exposure": "正常",
+    "contrast": "中",
+    "saturation": "低",
+    "style_advice": "用暖棕和橙黄控制整体氛围，降低饱和度，保留柔和阴影和轻微胶片怀旧感。"
+  },
+  "prompt_keywords": ["autumn warm", "brown orange", "muted film", "nostalgic", "soft shadows", "coffee tone"],
+  "negative_keywords": ["neon orange", "dirty yellow", "over sharpened", "flat grey", "plastic skin"],
+  "preserve_elements": ["暖色环境", "落叶色", "柔和阴影", "生活感", "复古质感"],
+  "avoid_elements": ["橙色过饱和", "暗部太脏", "肤色发黄", "画面过灰"],
+  "manual_reference_instruction": "可手动添加参考图：将图片保存为 assets/templates/autumn_warm/cover.jpg 或 cover.png 或 cover.webp"
+}
