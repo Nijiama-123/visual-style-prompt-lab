@@ -1,4 +1,5 @@
 import colorsys
+import base64
 import json
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -288,6 +289,36 @@ def build_pinterest_search_url(keywords):
     return f"{PINTEREST_SEARCH_BASE_URL}{quote_plus(keywords)}"
 
 
+def build_template_search_keywords(template):
+    keyword_parts = []
+
+    for field_name in ["template_name", "name", "description"]:
+        value = template.get(field_name)
+        if value:
+            keyword_parts.append(str(value))
+
+    for field_name in ["tags", "prompt_keywords", "keywords"]:
+        values = template.get(field_name) or []
+        if isinstance(values, list):
+            keyword_parts.extend(str(value) for value in values)
+        elif values:
+            keyword_parts.append(str(values))
+
+    keywords = " ".join(keyword_parts).strip()
+    return keywords or "photography visual style inspiration"
+
+
+def ensure_template_pinterest_url(template):
+    search_url = template.get("pinterest_search_url", "").strip()
+    if search_url:
+        template["pinterest_search_url"] = search_url
+        return
+
+    keywords = template.get("pinterest_keywords", "").strip() or build_template_search_keywords(template)
+    template["pinterest_keywords"] = keywords
+    template["pinterest_search_url"] = build_pinterest_search_url(keywords)
+
+
 def get_template_folder(template):
     return TEMPLATE_ASSETS_DIR / template["template_id"]
 
@@ -403,8 +434,7 @@ def enrich_style_templates():
             normalized_template = normalize_metadata_template(metadata)
             template.update(normalized_template or metadata)
 
-        keywords = template.get("pinterest_keywords", "")
-        template["pinterest_search_url"] = template.get("pinterest_search_url") or build_pinterest_search_url(keywords)
+        ensure_template_pinterest_url(template)
         template["expected_cover_path"] = str(get_template_expected_cover_path(template)).replace("\\", "/")
 
     if not TEMPLATE_ASSETS_DIR.exists():
@@ -423,8 +453,7 @@ def enrich_style_templates():
             STYLE_TEMPLATES[template_name] = normalized_template
 
         template = STYLE_TEMPLATES[template_name]
-        keywords = template.get("pinterest_keywords", "")
-        template["pinterest_search_url"] = template.get("pinterest_search_url") or build_pinterest_search_url(keywords)
+        ensure_template_pinterest_url(template)
         template["expected_cover_path"] = str(get_template_expected_cover_path(template)).replace("\\", "/")
 
 
@@ -1451,6 +1480,45 @@ def show_template_card(template_analysis):
     show_color_palette(template_analysis["palette"], show_proportion=False)
 
 
+TEMPLATE_DISPLAY_NAMES = {
+    "春季": "春季清新花影",
+    "夏季": "夏季清透海岸",
+    "秋季": "秋日暖棕胶片",
+    "冬季": "冬季冷白蓝灰",
+    "黑白": "高级黑白纪实",
+    "食物：清透明亮": "清透自然光食物",
+    "模糊背景": "浅景深柔焦背景",
+    "高级感人物：London 金色调": "London 金色调人物",
+    "日出日落霞光：高饱和橙色调": "高饱和橙紫霞光",
+}
+
+
+def get_template_display_name(template_name):
+    return TEMPLATE_DISPLAY_NAMES.get(template_name, template_name)
+
+
+def get_compact_tags(template, max_count=4):
+    tags = template.get("tags") or template.get("keywords") or []
+    return " · ".join(tags[:max_count])
+
+
+def render_template_visual(template, cover_path, palette_html):
+    if cover_path:
+        image_suffix = Path(cover_path).suffix.lower()
+        mime_type = "image/png" if image_suffix == ".png" else "image/webp" if image_suffix == ".webp" else "image/jpeg"
+        encoded_image = base64.b64encode(Path(cover_path).read_bytes()).decode("utf-8")
+        st.markdown(
+            f"""
+            <div class="template-cover">
+                <img src="data:{mime_type};base64,{encoded_image}" alt="{template['name']}">
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(f'<div class="template-palette">{palette_html}</div>', unsafe_allow_html=True)
+
+
 def initialize_session_state():
     defaults = {
         "image_analysis": None,
@@ -1576,20 +1644,39 @@ def render_analysis_results():
 def render_template_gallery():
     st.divider()
     st.subheader("模板图库 / 风格灵感区")
+    st.write("底部模板图库用于灵感参考。点击模板后，可以生成模板基准提示词，或基于当前分析结果进行二次风格调整。")
 
     st.markdown(
         """
         <style>
+            .template-cover {
+                width: 100%;
+                height: 210px;
+                overflow: hidden;
+                border-radius: 10px;
+                border: 1px solid rgba(0, 0, 0, 0.12);
+                margin-bottom: 12px;
+                background: rgba(128, 128, 128, 0.08);
+            }
+            .template-cover img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
             .template-palette {
                 display: flex;
-                height: 96px;
+                height: 210px;
                 overflow: hidden;
-                border-radius: 8px;
-                margin-bottom: 10px;
+                border-radius: 10px;
+                margin-bottom: 12px;
                 border: 1px solid rgba(0, 0, 0, 0.12);
             }
             .template-color {
                 flex: 1;
+            }
+            .template-card-spacer {
+                height: 8px;
             }
         </style>
         """,
@@ -1617,14 +1704,11 @@ def render_template_gallery():
                     f'<div class="template-color" style="background:{hex_value};"></div>'
                     for hex_value in template["palette"]
                 )
-                display_tags = " / ".join(template.get("tags") or template["keywords"][:3])
+                display_name = get_template_display_name(template_name)
+                display_tags = get_compact_tags(template)
 
-                if cover_path:
-                    st.image(str(cover_path), use_container_width=True)
-                else:
-                    st.markdown(f'<div class="template-palette">{palette_html}</div>', unsafe_allow_html=True)
-
-                st.markdown(f"**{template_name}**")
+                render_template_visual(template, cover_path, palette_html)
+                st.markdown(f"**{display_name}**")
                 st.caption(display_tags)
 
                 if st.button("使用此模板", key=f"use_template_{template_name}", use_container_width=True):
@@ -1646,12 +1730,12 @@ def render_template_gallery():
                     )
                     st.rerun()
 
-                if template.get("pinterest_keywords"):
-                    st.link_button(
-                        "在 Pinterest 搜索类似风格",
-                        template["pinterest_search_url"],
-                        use_container_width=True,
-                    )
+                st.link_button(
+                    "在 Pinterest 搜索类似风格",
+                    template["pinterest_search_url"],
+                    use_container_width=True,
+                )
+                st.markdown('<div class="template-card-spacer"></div>', unsafe_allow_html=True)
 
 
 enrich_style_templates()
