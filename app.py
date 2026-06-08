@@ -1,5 +1,6 @@
 import colorsys
 import base64
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -19,6 +20,52 @@ st.set_page_config(
 PROJECT_ROOT = Path(__file__).parent
 TEMPLATE_ASSETS_DIR = PROJECT_ROOT / "assets" / "templates"
 PINTEREST_SEARCH_BASE_URL = "https://www.pinterest.com/search/pins/?q="
+GOOGLE_IMAGES_SEARCH_BASE_URL = "https://www.google.com/search?tbm=isch&q="
+BING_IMAGES_SEARCH_BASE_URL = "https://www.bing.com/images/search?q="
+FALLBACK_TEMPLATE_PALETTE = ["#F2F2F2", "#C9C9C9", "#8A8A8A", "#3A3A3A", "#111111"]
+ACTIVE_MODE_LABELS = {
+    "image_only": "图片模式",
+    "text_only": "文字灵感搜索辅助模式",
+    "text_search_image": "文字灵感 + 参考图分析模式",
+    "image_text": "图片 + 文字模式",
+    "template_only": "模板模式",
+}
+
+SEARCH_TRANSLATIONS = {
+    "蒸汽波": "vaporwave",
+    "废土": "wasteland",
+    "赛博": "cyberpunk",
+    "寺庙": "temple",
+    "猫": "cat",
+    "婚礼": "wedding",
+    "贵州": "Guizhou",
+    "苗寨": "Miao village",
+    "雨后": "after rain",
+    "海边": "beach",
+    "大海": "ocean",
+    "森林": "forest",
+    "星空": "starry sky",
+    "简约": "minimal",
+    "极简": "minimalist",
+    "健身房": "gym",
+    "山寨": "mountain village",
+    "村寨": "village",
+    "霓虹": "neon",
+    "电影感": "cinematic",
+    "纪实": "documentary",
+    "复古": "vintage",
+    "胶片": "film",
+    "寺院": "temple",
+    "古镇": "old town",
+    "婚纱": "bridal",
+}
+
+EXACT_SEARCH_QUERY_MAP = {
+    "蒸汽波猫": "vaporwave cat aesthetic color palette",
+    "废土婚礼": "wasteland wedding cinematic photography color palette",
+    "赛博寺庙": "cyberpunk temple neon atmosphere color palette",
+    "贵州雨后苗寨": "Guizhou Miao village after rain documentary photography color palette",
+}
 
 
 KEYWORD_RULES = {
@@ -74,6 +121,246 @@ KEYWORD_RULES = {
         "电影感光线": ["电影感", "侧逆光", "轮廓光", "大片"],
     },
 }
+
+
+TEXT_SCENE_PRESETS = [
+    {
+        "label": "大海 / 海边",
+        "keywords": ["大海", "海边", "海滩", "海岸", "海岛", "沙滩", "海水", "浪花", "棕榈", "beach", "ocean", "sea"],
+        "color_temperature": "偏冷或冷暖混合",
+        "tint": "中性偏青",
+        "tone": "青蓝、海水蓝、沙滩米白",
+        "brightness": "偏亮",
+        "contrast": "中",
+        "saturation": "中到偏高",
+        "vibrance": "中到高",
+        "exposure": "偏亮",
+        "texture": "自然",
+        "clarity": "中",
+        "dehaze": "无",
+        "light_feel": "清透自然光",
+        "atmosphere": ["清透", "开阔", "自然光", "空气感", "度假感"],
+        "color_direction": "海水青蓝、浅沙色、浪花白、深海蓝与棕榈绿的清透海岸方向",
+        "palette": [
+            ("#1BA6B8", "海水青蓝"),
+            ("#EADDC4", "浅沙色"),
+            ("#F6FBFA", "浪花白"),
+            ("#064B73", "深海蓝"),
+            ("#2F7D57", "棕榈绿"),
+        ],
+    },
+    {
+        "label": "森林 / 绿植",
+        "keywords": ["森林", "山林", "树林", "绿植", "植物", "草地", "苔藓", "树木", "forest", "woods", "greenery"],
+        "color_temperature": "中性或偏冷",
+        "tint": "偏绿",
+        "tone": "绿色、苔藓绿、深绿、暖棕",
+        "brightness": "中等或偏暗",
+        "contrast": "中",
+        "saturation": "中",
+        "vibrance": "中",
+        "exposure": "正常",
+        "texture": "自然",
+        "clarity": "中",
+        "dehaze": "轻微",
+        "light_feel": "柔和自然光",
+        "atmosphere": ["自然", "湿润", "安静", "层次", "纪实感"],
+        "color_direction": "苔藓绿、深森林绿、树干棕、雾灰绿与暗部黑绿的自然纪实方向",
+        "palette": [
+            ("#5F7A3A", "苔藓绿"),
+            ("#123B24", "深森林绿"),
+            ("#7A5735", "树干棕"),
+            ("#A7B8A1", "雾灰绿"),
+            ("#081C13", "暗部黑绿"),
+        ],
+    },
+    {
+        "label": "星空 / 宇宙",
+        "keywords": ["星空", "夜空", "银河", "宇宙", "星河", "星光", "星夜", "milky way", "galaxy", "space"],
+        "color_temperature": "偏冷",
+        "tint": "偏洋红",
+        "tone": "深蓝、靛蓝、紫蓝、银白星光",
+        "brightness": "偏暗",
+        "contrast": "高",
+        "saturation": "中到高",
+        "vibrance": "高",
+        "exposure": "偏暗",
+        "texture": "强化",
+        "clarity": "高",
+        "dehaze": "明显",
+        "light_feel": "夜景星光与冷色环境光",
+        "atmosphere": ["神秘", "辽阔", "夜景", "梦幻", "宇宙感"],
+        "color_direction": "深蓝黑、靛蓝、冷紫、银白星光与暗灰蓝的高反差夜空方向",
+        "palette": [
+            ("#050B1E", "深蓝黑"),
+            ("#182A7A", "靛蓝"),
+            ("#5A3B8A", "冷紫"),
+            ("#DDE7F2", "银白星光"),
+            ("#29364F", "暗灰蓝"),
+        ],
+    },
+    {
+        "label": "简约 / 极简",
+        "keywords": ["简约", "极简", "干净", "白底", "留白", "白背景", "克制", "minimal", "minimalist", "clean"],
+        "color_temperature": "中性",
+        "tint": "中性",
+        "tone": "白、浅灰、中性灰、低饱和",
+        "brightness": "偏亮",
+        "contrast": "低到中",
+        "saturation": "低",
+        "vibrance": "低",
+        "exposure": "偏亮",
+        "texture": "柔和",
+        "clarity": "中",
+        "dehaze": "无",
+        "light_feel": "干净柔和的棚拍光或自然漫射光",
+        "atmosphere": ["干净", "克制", "留白", "高级", "现代"],
+        "color_direction": "柔白、浅灰、中性灰、深灰与少量低饱和辅助色的现代极简方向",
+        "palette": [
+            ("#FAFAF7", "柔白"),
+            ("#E6E7E3", "浅灰"),
+            ("#A8AAA7", "中性灰"),
+            ("#3E4142", "深灰"),
+            ("#C9D2CC", "低饱和辅助色"),
+        ],
+    },
+    {
+        "label": "健身房 / 运动",
+        "keywords": ["健身房", "运动", "肌肉", "器械", "训练", "力量", "哑铃", "跑步", "gym", "fitness", "workout"],
+        "color_temperature": "中性或偏冷",
+        "tint": "中性",
+        "tone": "金属灰、深灰、冷白灯、肤色、暗部黑",
+        "brightness": "中等",
+        "contrast": "中到高",
+        "saturation": "低到中",
+        "vibrance": "中",
+        "exposure": "正常",
+        "texture": "强化",
+        "clarity": "高",
+        "dehaze": "轻微",
+        "light_feel": "冷白顶光与硬朗轮廓光",
+        "atmosphere": ["力量", "硬朗", "运动感", "干净", "结构感"],
+        "color_direction": "冷灰、金属灰、肤色暖调、黑位与冷白高光的运动结构方向",
+        "palette": [
+            ("#7B858C", "冷灰"),
+            ("#555E64", "金属灰"),
+            ("#C58F72", "肤色暖调"),
+            ("#111417", "黑位"),
+            ("#EDF3F5", "冷白高光"),
+        ],
+    },
+    {
+        "label": "咖啡馆 / 胶片复古",
+        "keywords": ["咖啡馆", "咖啡", "秋季", "暖棕", "胶片", "复古", "怀旧", "奶油", "cafe", "coffee", "autumn", "film"],
+        "color_temperature": "偏暖",
+        "tint": "偏洋红",
+        "tone": "暖棕、咖啡色、橙黄、米白",
+        "brightness": "中等",
+        "contrast": "中等偏低",
+        "saturation": "低到中",
+        "vibrance": "中",
+        "exposure": "正常",
+        "texture": "柔和",
+        "clarity": "中",
+        "dehaze": "轻微",
+        "light_feel": "暖调窗光与柔和环境光",
+        "atmosphere": ["温暖", "怀旧", "柔和", "生活感", "胶片感"],
+        "color_direction": "咖啡棕、奶油白、暖橙、暗棕与胶片灰的暖棕复古方向",
+        "palette": [
+            ("#7A4F35", "咖啡棕"),
+            ("#F1DFC6", "奶油白"),
+            ("#C6783D", "暖橙"),
+            ("#3B2418", "暗棕"),
+            ("#8B8278", "胶片灰"),
+        ],
+    },
+    {
+        "label": "赛博 / 霓虹",
+        "keywords": ["赛博", "霓虹", "未来", "蓝紫", "雨夜", "科技", "潮湿", "反光", "cyber", "neon", "futuristic"],
+        "color_temperature": "偏冷",
+        "tint": "偏洋红",
+        "tone": "冷蓝、紫色、霓虹粉、黑位",
+        "brightness": "偏暗",
+        "contrast": "高",
+        "saturation": "高",
+        "vibrance": "高",
+        "exposure": "偏暗",
+        "texture": "强化",
+        "clarity": "高",
+        "dehaze": "明显",
+        "light_feel": "霓虹边缘光与潮湿反光",
+        "atmosphere": ["未来感", "科技感", "夜景", "潮湿反光", "强对比"],
+        "color_direction": "霓虹蓝、紫色、玫红、黑色与冷青的高饱和未来夜景方向",
+        "palette": [
+            ("#00A8FF", "霓虹蓝"),
+            ("#6D32B8", "紫色"),
+            ("#FF3AAE", "玫红"),
+            ("#05070D", "黑色"),
+            ("#13D7C8", "冷青"),
+        ],
+    },
+    {
+        "label": "食物 / 餐厅",
+        "keywords": ["食物", "菜品", "饮品", "甜品", "餐厅", "美食", "食材", "烘焙", "food", "dessert", "restaurant"],
+        "color_temperature": "中性偏暖",
+        "tint": "中性",
+        "tone": "奶油白、食材原色、浅木色、自然高光",
+        "brightness": "偏亮",
+        "contrast": "中",
+        "saturation": "中",
+        "vibrance": "中",
+        "exposure": "偏亮",
+        "texture": "自然",
+        "clarity": "中",
+        "dehaze": "无",
+        "light_feel": "清透自然光",
+        "atmosphere": ["清透", "干净", "自然光", "新鲜感", "食欲感"],
+        "color_direction": "奶油白、浅木棕、食材暖色、清透高光与柔灰阴影的自然食物摄影方向",
+        "palette": [
+            ("#FFF2D8", "奶油白"),
+            ("#B88A58", "浅木棕"),
+            ("#E47D3C", "食材暖色"),
+            ("#F8FFE8", "清透高光"),
+            ("#B7B0A8", "柔灰阴影"),
+        ],
+    },
+    {
+        "label": "黑白 / 纪实街头",
+        "keywords": ["黑白", "高级灰", "纪实", "街头", "灰阶", "单色", "monochrome", "black and white", "street"],
+        "color_temperature": "中性",
+        "tint": "中性",
+        "tone": "黑白灰阶",
+        "brightness": "中等",
+        "contrast": "中到高",
+        "saturation": "极低",
+        "vibrance": "低",
+        "exposure": "正常",
+        "texture": "强化",
+        "clarity": "高",
+        "dehaze": "轻微",
+        "light_feel": "方向明确的纪实光线",
+        "atmosphere": ["纪实", "极简", "情绪", "结构", "颗粒感"],
+        "color_direction": "黑、深灰、中灰、浅灰与白组成的黑白灰阶纪实方向",
+        "palette": [
+            ("#050505", "黑"),
+            ("#2F3032", "深灰"),
+            ("#7C7C7C", "中灰"),
+            ("#D1D1D1", "浅灰"),
+            ("#FAFAFA", "白"),
+        ],
+    },
+]
+
+
+TEXT_FALLBACK_PALETTE = [
+    ("#F2F2F2", "通用柔白"),
+    ("#C9C9C9", "通用浅灰"),
+    ("#8A8A8A", "通用中性灰"),
+    ("#3A3A3A", "通用深灰"),
+    ("#111111", "通用黑位"),
+]
+
+SCENE_PALETTE_ROLES = ["建议主色", "建议辅助色", "建议高光色", "建议阴影色", "建议黑位"]
 
 
 STYLE_TEMPLATES = {
@@ -289,6 +576,63 @@ def build_pinterest_search_url(keywords):
     return f"{PINTEREST_SEARCH_BASE_URL}{quote_plus(keywords)}"
 
 
+def build_google_images_search_url(keywords):
+    return f"{GOOGLE_IMAGES_SEARCH_BASE_URL}{quote_plus(keywords)}"
+
+
+def build_bing_images_search_url(keywords):
+    return f"{BING_IMAGES_SEARCH_BASE_URL}{quote_plus(keywords)}"
+
+
+def build_search_links(keywords):
+    return {
+        "pinterest": build_pinterest_search_url(keywords),
+        "google_images": build_google_images_search_url(keywords),
+        "bing_images": build_bing_images_search_url(keywords),
+    }
+
+
+def build_search_keywords(text):
+    cleaned_text = text.strip()
+    if not cleaned_text:
+        return ""
+
+    exact_match = EXACT_SEARCH_QUERY_MAP.get(cleaned_text)
+    if exact_match:
+        return exact_match
+
+    translated_parts = []
+    remaining_text = cleaned_text
+    translation_items = sorted(SEARCH_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
+
+    for source_text, target_text in translation_items:
+        if source_text in remaining_text:
+            translated_parts.append(target_text)
+            remaining_text = remaining_text.replace(source_text, " ")
+
+    ascii_parts = [part.strip() for part in remaining_text.split() if part.strip()]
+    translated_parts.extend(ascii_parts)
+    translated_parts = unique_preserve_order(translated_parts)
+
+    if not translated_parts:
+        translated_parts = ["visual style inspiration"]
+
+    modifiers = []
+    if any(keyword in cleaned_text for keyword in ["蒸汽波", "潮流", "梦幻"]):
+        modifiers.append("aesthetic")
+    if any(keyword in cleaned_text for keyword in ["废土", "婚礼", "电影感", "史诗"]):
+        modifiers.append("cinematic photography")
+    if any(keyword in cleaned_text for keyword in ["赛博", "霓虹", "未来"]):
+        modifiers.append("neon atmosphere")
+    if any(keyword in cleaned_text for keyword in ["贵州", "苗寨", "雨后", "纪实", "街头"]):
+        modifiers.append("documentary photography")
+    if not modifiers:
+        modifiers.append("photography inspiration")
+
+    modifiers.append("color palette")
+    return " ".join(unique_preserve_order(translated_parts + modifiers))
+
+
 def build_template_search_keywords(template):
     keyword_parts = []
 
@@ -359,7 +703,7 @@ def read_metadata_file(metadata_path):
 def normalize_metadata_template(metadata):
     template_id = metadata.get("template_id")
     template_name = metadata.get("template_name") or metadata.get("name")
-    palette = metadata.get("palette")
+    palette = metadata.get("palette") or FALLBACK_TEMPLATE_PALETTE.copy()
 
     if not template_id or not template_name or not palette:
         return None
@@ -418,7 +762,12 @@ def normalize_metadata_template(metadata):
         "manual_reference_instruction": metadata.get("manual_reference_instruction", ""),
         "pinterest_keywords": metadata.get("pinterest_keywords", ""),
         "pinterest_search_url": metadata.get("pinterest_search_url", ""),
-    }
+}
+
+
+def ensure_template_palette(template):
+    if not template.get("palette"):
+        template["palette"] = FALLBACK_TEMPLATE_PALETTE.copy()
 
 
 def enrich_style_templates():
@@ -435,6 +784,7 @@ def enrich_style_templates():
             template.update(normalized_template or metadata)
 
         ensure_template_pinterest_url(template)
+        ensure_template_palette(template)
         template["expected_cover_path"] = str(get_template_expected_cover_path(template)).replace("\\", "/")
 
     if not TEMPLATE_ASSETS_DIR.exists():
@@ -454,24 +804,21 @@ def enrich_style_templates():
 
         template = STYLE_TEMPLATES[template_name]
         ensure_template_pinterest_url(template)
+        ensure_template_palette(template)
         template["expected_cover_path"] = str(get_template_expected_cover_path(template)).replace("\\", "/")
 
 
-def get_input_mode(has_image, has_text, has_template=False):
-    if has_image and has_text and has_template:
-        return "图片 + 文字 + 风格模板组合模式"
-    if has_image and has_template:
-        return "图片 + 风格模板组合模式"
-    if has_text and has_template:
-        return "文字 + 风格模板组合模式"
-    if has_template:
-        return "风格模板模式"
+def get_input_mode(has_image, has_text, has_search_reference=False):
     if has_image and has_text:
-        return "图片 + 文字组合模式"
+        return "image_text"
     if has_image:
-        return "参考图片模式"
+        return "image_only"
+    if has_text and has_search_reference:
+        return "text_search_image"
     if has_text:
-        return "文字描述模式"
+        return "text_only"
+    if has_search_reference:
+        return "image_only"
     return None
 
 
@@ -733,8 +1080,8 @@ def analyze_color_structure(dominant_colors, style_estimate):
     )
 
 
-def analyze_image(uploaded_file):
-    image = Image.open(uploaded_file).convert("RGB")
+def analyze_pil_image(image):
+    image = image.convert("RGB")
     pixels = np.array(image)
     average_rgb_float = pixels.mean(axis=(0, 1))
     average_rgb = tuple(int(round(value)) for value in average_rgb_float)
@@ -753,6 +1100,11 @@ def analyze_image(uploaded_file):
     }
 
 
+def analyze_image(uploaded_file):
+    image = Image.open(uploaded_file).convert("RGB")
+    return analyze_pil_image(image)
+
+
 def find_keyword_matches(text, rules):
     matched = {}
     text_lower = text.lower()
@@ -767,12 +1119,203 @@ def find_keyword_matches(text, rules):
     return matched
 
 
+def unique_preserve_order(values):
+    seen = set()
+    ordered = []
+
+    for value in values:
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        ordered.append(value)
+
+    return ordered
+
+
+def merge_text_values(values, separator=" / "):
+    merged = unique_preserve_order(values)
+    if not merged:
+        return ""
+    if len(merged) == 1:
+        return merged[0]
+    return separator.join(merged)
+
+
+def find_scene_preset_matches(text):
+    text_lower = text.lower()
+    matched_presets = []
+
+    for preset in TEXT_SCENE_PRESETS:
+        hits = [keyword for keyword in preset["keywords"] if keyword.lower() in text_lower]
+        if hits:
+            matched_presets.append({"preset": preset, "hits": hits})
+
+    return matched_presets
+
+
+def build_scene_palette(matched_scene_presets):
+    palette = []
+    seen_hex = set()
+
+    for item in matched_scene_presets:
+        preset = item["preset"]
+        for hex_value, description in preset["palette"]:
+            normalized_hex = hex_value.upper()
+            if normalized_hex in seen_hex:
+                continue
+            seen_hex.add(normalized_hex)
+            palette.append(
+                {
+                    "rgb": hex_to_rgb(normalized_hex),
+                    "hex": normalized_hex,
+                    "description": description,
+                    "role": (
+                        SCENE_PALETTE_ROLES[len(palette)]
+                        if len(palette) < len(SCENE_PALETTE_ROLES)
+                        else f"建议颜色{len(palette) + 1}"
+                    ),
+                    "temperature_family": classify_color_temperature(hex_to_rgb(normalized_hex)),
+                }
+            )
+
+    return palette
+
+
+def build_scene_negative_keywords(matched_scene_presets):
+    keywords = ["颜色杂乱", "严重偏色", "不自然光线", "主体不清", "低质感", "明显 AI 痕迹"]
+
+    for item in matched_scene_presets:
+        preset = item["preset"]
+        brightness = preset.get("brightness", "")
+        contrast = preset.get("contrast", "")
+        saturation = preset.get("saturation", "")
+
+        if "偏暗" in brightness:
+            keywords.append("过曝")
+        if "偏亮" in brightness:
+            keywords.append("欠曝")
+        if "高" in contrast:
+            keywords.append("灰蒙")
+        if "低" in contrast:
+            keywords.append("反差过硬")
+        if "高" in saturation:
+            keywords.append("饱和度失控")
+        if "低" in saturation:
+            keywords.append("画面发灰")
+
+    return unique_preserve_order(keywords)
+
+
+def build_scene_analysis(text, matched_scene_presets):
+    if not matched_scene_presets:
+        return {
+            "matched_scenes": [],
+            "matched_keywords": {},
+            "scene_palette": [],
+            "color_direction": "",
+            "atmosphere": [],
+            "lightroom_style": {},
+            "prompt_keywords": [],
+            "negative_keywords": [],
+        }
+
+    matched_scenes = []
+    matched_keywords = {}
+    atmosphere = []
+    prompt_keywords = []
+    lightroom_fields = {
+        "temperature": [],
+        "tint": [],
+        "tone": [],
+        "brightness": [],
+        "contrast": [],
+        "saturation": [],
+        "vibrance": [],
+        "exposure": [],
+        "texture": [],
+        "clarity": [],
+        "dehaze": [],
+        "light_feel": [],
+        "color_direction": [],
+    }
+
+    for item in matched_scene_presets:
+        preset = item["preset"]
+        matched_scenes.append(preset["label"])
+        matched_keywords[preset["label"]] = item["hits"]
+        atmosphere.extend(preset.get("atmosphere", []))
+        prompt_keywords.extend(item["hits"])
+        prompt_keywords.extend(preset.get("atmosphere", []))
+        prompt_keywords.extend([preset.get("tone", ""), preset.get("light_feel", "")])
+        prompt_keywords.extend(description for _, description in preset.get("palette", []))
+
+        lightroom_fields["temperature"].append(preset.get("color_temperature", ""))
+        lightroom_fields["tint"].append(preset.get("tint", ""))
+        lightroom_fields["tone"].append(preset.get("tone", ""))
+        lightroom_fields["brightness"].append(preset.get("brightness", ""))
+        lightroom_fields["contrast"].append(preset.get("contrast", ""))
+        lightroom_fields["saturation"].append(preset.get("saturation", ""))
+        lightroom_fields["vibrance"].append(preset.get("vibrance", ""))
+        lightroom_fields["exposure"].append(preset.get("exposure", ""))
+        lightroom_fields["texture"].append(preset.get("texture", ""))
+        lightroom_fields["clarity"].append(preset.get("clarity", ""))
+        lightroom_fields["dehaze"].append(preset.get("dehaze", ""))
+        lightroom_fields["light_feel"].append(preset.get("light_feel", ""))
+        lightroom_fields["color_direction"].append(preset.get("color_direction", ""))
+
+    return {
+        "matched_scenes": matched_scenes,
+        "matched_keywords": matched_keywords,
+        "scene_palette": build_scene_palette(matched_scene_presets),
+        "color_direction": merge_text_values(lightroom_fields["color_direction"], "；"),
+        "atmosphere": unique_preserve_order(atmosphere),
+        "lightroom_style": {
+            "temperature": merge_text_values(lightroom_fields["temperature"]),
+            "tint": merge_text_values(lightroom_fields["tint"]),
+            "tone": merge_text_values(lightroom_fields["tone"]),
+            "brightness": merge_text_values(lightroom_fields["brightness"]),
+            "contrast": merge_text_values(lightroom_fields["contrast"]),
+            "saturation": merge_text_values(lightroom_fields["saturation"]),
+            "vibrance": merge_text_values(lightroom_fields["vibrance"]),
+            "exposure": merge_text_values(lightroom_fields["exposure"]),
+            "texture": merge_text_values(lightroom_fields["texture"]),
+            "clarity": merge_text_values(lightroom_fields["clarity"]),
+            "dehaze": merge_text_values(lightroom_fields["dehaze"]),
+            "light_feel": merge_text_values(lightroom_fields["light_feel"]),
+            "color_direction": merge_text_values(lightroom_fields["color_direction"], "；"),
+        },
+        "prompt_keywords": unique_preserve_order(prompt_keywords),
+        "negative_keywords": build_scene_negative_keywords(matched_scene_presets),
+    }
+
+
+def build_style_controls(exposure, contrast, tone, texture, text):
+    is_bright = "偏亮" in exposure
+    is_dark = "偏暗" in exposure
+    has_low_contrast = "低" in contrast and "高" not in contrast
+    has_high_contrast = "高" in contrast and "低" not in contrast
+    has_filmic_tone = "电影感" in tone
+    has_fresh_tone = "清新" in tone or "空气感" in text
+    has_dark_tone = "暗调" in tone
+    has_soft_texture = "柔和" in texture
+
+    return {
+        "highlights": "压低" if is_bright or has_filmic_tone else "建议保留",
+        "shadows": "抬起" if has_fresh_tone else "建议压暗" if has_dark_tone or is_dark else "保留",
+        "whites": "明亮" if is_bright else "柔和" if has_low_contrast or has_soft_texture else "正常",
+        "blacks": "深黑" if is_dark or has_high_contrast else "浅黑" if has_low_contrast else "正常",
+    }
+
+
 def first_matched_label(matches, category, default):
     labels = list(matches[category].keys())
     return labels[0] if labels else default
 
 
 def build_suggested_palette(text_analysis):
+    if text_analysis.get("scene_palette"):
+        return text_analysis["scene_palette"]
+
     temperature = text_analysis["color_temperature"]
     tone = text_analysis["tone"]
 
@@ -846,6 +1389,25 @@ def template_to_palette(template):
     return colors
 
 
+def dominant_colors_to_template_palette(dominant_colors):
+    roles = ["建议主色", "建议辅助色", "建议高光色", "建议阴影色", "建议黑位"]
+    palette = []
+
+    for index, color in enumerate(dominant_colors[:5]):
+        palette.append(
+            {
+                "rgb": color["rgb"],
+                "hex": color["hex"],
+                "description": color["description"],
+                "role": roles[index] if index < len(roles) else "建议颜色",
+                "proportion": color["proportion"],
+                "temperature_family": color["temperature_family"],
+            }
+        )
+
+    return palette
+
+
 def template_to_style_estimate(template):
     exposure = template["exposure"]
     contrast = template["contrast"]
@@ -874,16 +1436,38 @@ def build_template_analysis(template):
     if not template:
         return None
 
+    ensure_template_palette(template)
+    cover_path = get_template_cover_path(template)
+    cover_analysis = None
+    palette_source = "metadata"
+    style_estimate = template_to_style_estimate(template)
+    palette = template_to_palette(template)
+
+    if cover_path:
+        try:
+            cover_image = Image.open(cover_path).convert("RGB")
+            cover_analysis = analyze_pil_image(cover_image)
+            style_estimate = cover_analysis["style_estimate"]
+            palette = dominant_colors_to_template_palette(cover_analysis["dominant_colors"])
+            palette_source = "cover"
+        except (OSError, ValueError):
+            cover_analysis = None
+
     return {
         "template": template,
-        "style_estimate": template_to_style_estimate(template),
-        "palette": template_to_palette(template),
-        "cover_path": get_template_cover_path(template),
+        "style_estimate": style_estimate,
+        "palette": palette,
+        "palette_source": palette_source,
+        "cover_path": cover_path,
+        "cover_analysis": cover_analysis,
     }
 
 
 def infer_text_style(text):
     matches = find_keyword_matches(text, KEYWORD_RULES)
+    scene_match_data = build_scene_analysis(text, find_scene_preset_matches(text))
+    search_query_en = build_search_keywords(text)
+    search_links = build_search_links(search_query_en) if search_query_en else {}
 
     cold_hits = matches["color_temperature"].get("偏冷", [])
     warm_hits = matches["color_temperature"].get("偏暖", [])
@@ -933,11 +1517,6 @@ def infer_text_style(text):
     vibrance = "低" if saturation == "低" else "高" if saturation == "高" else "中"
 
     exposure = "偏暗" if brightness == "偏暗" else "偏亮" if brightness == "偏亮" else "正常"
-    highlights = "压低" if exposure == "偏亮" or "电影感" in tone else "建议保留"
-    shadows = "抬起" if "清新" in tone or "空气感" in text else "建议压暗" if "暗调" in tone else "保留"
-    whites = "明亮" if exposure == "偏亮" else "柔和" if "低饱和" in tone or "柔和" in texture else "正常"
-    blacks = "深黑" if exposure == "偏暗" or contrast == "高" else "浅黑" if contrast == "低" else "正常"
-
     color_direction = "自然中性色彩"
     if color_temperature == "偏冷":
         color_direction = "蓝青、青灰、低饱和冷色方向"
@@ -946,15 +1525,34 @@ def infer_text_style(text):
     elif color_temperature == "混合":
         color_direction = "冷暖混合，保留局部暖光与冷色环境"
 
+    if scene_match_data["matched_scenes"]:
+        scene_style = scene_match_data["lightroom_style"]
+        color_temperature = scene_style["temperature"] or color_temperature
+        tint = scene_style["tint"] or tint
+        tone = scene_style["tone"] or tone
+        brightness = scene_style["brightness"] or brightness
+        contrast = scene_style["contrast"] or contrast
+        atmosphere = unique_preserve_order(scene_match_data["atmosphere"] + atmosphere)
+        texture = scene_style["texture"] or texture
+        clarity = scene_style["clarity"] or clarity
+        dehaze = scene_style["dehaze"] or dehaze
+        light_feel = scene_style["light_feel"] or light_feel
+        saturation = scene_style["saturation"] or saturation
+        vibrance = scene_style["vibrance"] or vibrance
+        exposure = scene_style["exposure"] or exposure
+        color_direction = scene_match_data["color_direction"] or color_direction
+
+    controls = build_style_controls(exposure, contrast, tone, texture, text)
+
     style_estimate = {
         "temperature": color_temperature,
         "tint": tint,
         "exposure": exposure,
         "contrast": contrast,
-        "highlights": highlights,
-        "shadows": shadows,
-        "whites": whites,
-        "blacks": blacks,
+        "highlights": controls["highlights"],
+        "shadows": controls["shadows"],
+        "whites": controls["whites"],
+        "blacks": controls["blacks"],
         "texture": texture,
         "clarity": clarity,
         "dehaze": dehaze,
@@ -968,17 +1566,28 @@ def infer_text_style(text):
         {
             "color_temperature": color_temperature,
             "tone": tone,
+            "scene_palette": scene_match_data["scene_palette"],
         }
     )
 
     return {
+        "raw_text": text,
         "matches": matches,
+        "matched_scenes": scene_match_data["matched_scenes"],
+        "matched_keywords": scene_match_data["matched_keywords"],
+        "scene_palette": scene_match_data["scene_palette"],
         "color_temperature": color_temperature,
         "tint": tint,
         "tone": tone,
         "brightness": brightness,
         "contrast": contrast,
         "atmosphere": atmosphere,
+        "color_direction": color_direction,
+        "lightroom_style": scene_match_data["lightroom_style"] or style_estimate,
+        "prompt_keywords": scene_match_data["prompt_keywords"],
+        "negative_keywords": scene_match_data["negative_keywords"],
+        "search_query_en": search_query_en,
+        "search_links": search_links,
         "style_estimate": style_estimate,
         "suggested_palette": suggested_palette,
     }
@@ -1051,9 +1660,40 @@ def format_template_palette_for_prompt(template_analysis):
     if not template_analysis:
         return ""
 
-    return "；".join(
-        f"{color['role']}：{color['description']} {color['hex']} {format_rgb(color['rgb'])}"
-        for color in template_analysis["palette"]
+    color_parts = []
+    for color in template_analysis["palette"]:
+        proportion = color.get("proportion")
+        proportion_text = f"，约 {format_percent(proportion)}" if proportion is not None else ""
+        color_parts.append(
+            f"{color['role']}：{color['description']} {color['hex']} {format_rgb(color['rgb'])}{proportion_text}"
+        )
+    return "；".join(color_parts)
+
+
+def build_template_visual_summary(template_analysis):
+    if not template_analysis:
+        return ""
+
+    if not template_analysis.get("cover_analysis"):
+        return (
+            "模板当前没有可分析的 cover 图片，色彩方向来自 metadata 预设色板："
+            f"{format_template_palette_for_prompt(template_analysis)}。"
+        )
+
+    cover = template_analysis["cover_analysis"]
+    style = cover["style_estimate"]
+    return (
+        "模板 cover 图片真实视觉分析："
+        f"平均 RGB 为 {format_rgb(cover['average_rgb'])}；"
+        f"真实主色与占比为 {format_palette_for_prompt(cover['dominant_colors'])}；"
+        f"{cover['color_structure']}；"
+        f"平均亮度约 {style['average_brightness']}，对比估算约 {style['contrast_value']}，"
+        f"饱和度估算约 {style['saturation_value']}；"
+        f"Temperature {style['temperature']}，Tint {style['tint']}，"
+        f"Exposure {style['exposure']}，Contrast {style['contrast']}，"
+        f"Highlights {style['highlights']}，Shadows {style['shadows']}，"
+        f"Whites {style['whites']}，Blacks {style['blacks']}，"
+        f"Texture {style['texture']}，Clarity {style['clarity']}，Dehaze {style['dehaze']}。"
     )
 
 
@@ -1064,6 +1704,11 @@ def build_style_analysis(
     template_analysis=None,
     user_text="",
 ):
+    if template_analysis:
+        image_analysis = None
+        text_analysis = None
+        user_text = ""
+
     lines = [
         f"当前使用{mode}。",
         "以下为基于像素或文字关键词的方向性估算，不等同于精确修图软件滑块数值。",
@@ -1089,6 +1734,15 @@ def build_style_analysis(
             f"明度{text_analysis['brightness']}，对比{text_analysis['contrast']}，"
             f"氛围关键词为{'、'.join(text_analysis['atmosphere'])}。"
         )
+        if text_analysis.get("matched_scenes"):
+            lines.append(f"命中的场景预设：{'、'.join(text_analysis['matched_scenes'])}。")
+            matched_scene_keywords = []
+            for scene_name, keywords in text_analysis.get("matched_keywords", {}).items():
+                matched_scene_keywords.append(f"{scene_name}：{'、'.join(keywords)}")
+            if matched_scene_keywords:
+                lines.append(f"命中的场景关键词：{'；'.join(matched_scene_keywords)}。")
+        else:
+            lines.append("未命中特定本地场景，当前文字仅提供搜索方向和风格方向。")
 
     if template_analysis:
         template = template_analysis["template"]
@@ -1098,6 +1752,7 @@ def build_style_analysis(
         )
         lines.append(f"模板风格建议：{template['style_advice']}")
         lines.append(f"模板关键词：{'、'.join(template['keywords'])}。")
+        lines.append(build_template_visual_summary(template_analysis))
 
     target = get_target_style(image_analysis, text_analysis, template_analysis)
     if target:
@@ -1149,6 +1804,11 @@ def build_prompt(
     template_analysis=None,
     user_text="",
 ):
+    if template_analysis:
+        image_analysis = None
+        text_analysis = None
+        user_text = ""
+
     target = get_target_style(image_analysis, text_analysis, template_analysis)
     if target is None:
         return ""
@@ -1175,21 +1835,29 @@ def build_prompt(
         )
 
     text_target = f"目标文字方向为“{user_text}”。" if user_text else ""
-    text_palette_prompt = ""
-    if text_analysis and not image_analysis:
-        text_palette_prompt = (
-            "推断型建议色板，不是真实像素提取："
-            f"{format_suggested_palette_for_prompt(text_analysis['suggested_palette'])}。"
+    scene_target = ""
+    if text_analysis and text_analysis.get("matched_scenes"):
+        scene_target = (
+            f"命中的场景方向为{'、'.join(text_analysis['matched_scenes'])}；"
+            f"场景关键词为{'、'.join(text_analysis['prompt_keywords'])}。"
+        )
+    text_direction_prompt = ""
+    if text_analysis:
+        text_direction_prompt = (
+            "目标风格方向来自文字描述："
+            f"文字目标色彩方向为 {text_analysis['style_estimate']['color_direction']}。"
         )
 
     template_prompt = ""
     if template_analysis:
         template = template_analysis["template"]
+        template_visual_summary = build_template_visual_summary(template_analysis)
         template_prompt = (
-            "模板融合段落："
+            "模板风格段落："
             f"所选模板为“{template['name']}”，适用场景包括{template['scene']}，"
             f"视觉氛围为{template['mood']}。"
             f"推荐色板为：{format_template_palette_for_prompt(template_analysis)}。"
+            f"{template_visual_summary}"
             f"模板关键词：{'、'.join(template['keywords'])}。"
             f"风格方向：{template['style_advice']}。"
             f"需要保留：{'、'.join(template['preserve'])}。"
@@ -1230,8 +1898,8 @@ def build_prompt(
 
     return (
         f"{opening}\n\n"
-        f"{image_base}{text_target}\n"
-        f"{color_structure_prompt}{text_palette_prompt}\n"
+        f"{image_base}{text_target}{scene_target}\n"
+        f"{color_structure_prompt}{text_direction_prompt}\n"
         f"{template_prompt}\n\n"
         "整体视觉氛围："
         f"画面应呈现{atmosphere}的气质，保持摄影感、真实光线和统一的调色逻辑，"
@@ -1262,6 +1930,173 @@ def build_prompt(
         "如有参考图，还要保留参考图的主色比例关系和整体视觉气质。\n"
         "需要避免：过曝、欠曝、严重偏色、主体变形、背景杂乱、低清晰度、色彩断层、脏灰色调和不自然 AI 痕迹。"
     )
+
+
+def build_prompt_context(image_analysis=None, text_analysis=None, template_analysis=None, user_text=""):
+    if template_analysis:
+        image_analysis = None
+        text_analysis = None
+        user_text = ""
+
+    target = get_target_style(image_analysis, text_analysis, template_analysis)
+    if target is None:
+        return None
+
+    if template_analysis:
+        template = template_analysis["template"]
+        atmosphere = template["mood"]
+        style_name = template["name"]
+        template_palette = format_template_palette_for_prompt(template_analysis)
+        template_visual_summary = build_template_visual_summary(template_analysis)
+        preserve_items = "、".join(template["preserve"])
+        avoid_items = "、".join(template["avoid"])
+    else:
+        template = None
+        atmosphere = "、".join(text_analysis["atmosphere"]) if text_analysis else "基于参考图的真实色彩与光影氛围"
+        style_name = "当前分析风格"
+        template_palette = ""
+        preserve_items = "主体身份、构图、关键物体位置、空间关系、真实材质、主要光线方向"
+        avoid_items = "过曝、欠曝、严重偏色、主体变形、背景杂乱、低清晰度、色彩断层、脏灰色调"
+
+    if image_analysis:
+        image_source = (
+            f"参考图尺寸 {image_analysis['width']} x {image_analysis['height']}，"
+            f"平均色彩 {format_rgb(image_analysis['average_rgb'])}。"
+        )
+        palette_context = (
+            f"参考图主色结构：{format_palette_for_prompt(image_analysis['dominant_colors'])}。"
+            f"{image_analysis['color_structure']}"
+        )
+        if text_analysis:
+            palette_context += (
+                "目标色彩方向建议来自文字描述，不覆盖参考图真实主色："
+                f"{text_analysis['style_estimate']['color_direction']}。"
+            )
+    elif text_analysis:
+        image_source = "无参考图，当前结果仅用于搜索灵感辅助。"
+        palette_context = ""
+    elif template_analysis:
+        image_source = "无参考图，当前结果来自所选风格模板。"
+        palette_context = f"模板建议色板：{template_palette}。{template_visual_summary}"
+    else:
+        image_source = ""
+        palette_context = ""
+
+    text_context = f"用户文字描述：{user_text}。" if user_text else "用户未输入额外文字描述。"
+    if text_analysis and text_analysis.get("matched_scenes"):
+        text_context += (
+            f"命中的场景预设：{'、'.join(text_analysis['matched_scenes'])}；"
+            f"场景关键词：{'、'.join(text_analysis['prompt_keywords'])}。"
+        )
+    template_context = ""
+    if template:
+        template_context = (
+            f"所选模板：{template['name']}；适用场景：{template['scene']}；"
+            f"模板关键词：{'、'.join(template['keywords'])}；模板色板：{template_palette}；"
+            f"{template_visual_summary}"
+        )
+
+    return {
+        "target": target,
+        "atmosphere": atmosphere,
+        "style_name": style_name,
+        "image_source": image_source,
+        "text_context": text_context,
+        "palette_context": palette_context,
+        "template_context": template_context,
+        "preserve_items": preserve_items,
+        "avoid_items": avoid_items,
+    }
+
+
+def build_multi_version_prompts(image_analysis=None, text_analysis=None, template_analysis=None, user_text="", final_prompt=""):
+    context = build_prompt_context(image_analysis, text_analysis, template_analysis, user_text)
+    if context is None:
+        return {}
+
+    target = context["target"]
+    style_controls = (
+        f"Temperature {target['temperature']}，Tint {target['tint']}，"
+        f"Exposure {target['exposure']}，Contrast {target['contrast']}，"
+        f"Highlights {target['highlights']}，Shadows {target['shadows']}，"
+        f"Whites {target['whites']}，Blacks {target['blacks']}，"
+        f"Texture {target['texture']}，Clarity {target['clarity']}，Dehaze {target['dehaze']}，"
+        f"Vibrance {target['vibrance']}，Saturation {target['saturation']}。"
+    )
+
+    image2_prompt = (
+        "image2 图像编辑版：\n"
+        "以输入图片为基础进行风格编辑，严格保留主体身份特征、面部结构、身体比例、构图、镜头视角、关键物体位置和真实材质细节。"
+        f"{context['image_source']}{context['text_context']}{context['template_context']}"
+        f"{context['palette_context']}"
+        f"将整体风格调整为{context['atmosphere']}，色彩方向为{target['color_direction']}。"
+        f"调整色温与色调：{target['temperature']}、{target['tint']}；"
+        f"调整光线质感：{target['light_feel']}；"
+        f"控制明度与对比：Exposure {target['exposure']}，Contrast {target['contrast']}。"
+        "只改变色彩、光线、质感、空气感和整体氛围，不改变主体身份、不替换背景结构、不新增无关元素。"
+        f"保留：{context['preserve_items']}。避免：{context['avoid_items']}。"
+    )
+
+    color_grading_prompt = (
+        "摄影调色版：\n"
+        f"根据当前分析结果进行摄影后期调色，目标风格为{context['style_name']}，整体氛围为{context['atmosphere']}。"
+        f"{context['palette_context']}"
+        f"调色控制建议：{style_controls}"
+        f"光线方向：{target['light_feel']}；颜色方向：{target['color_direction']}。"
+        "处理时保持自然肤色或主体真实颜色，保留高光层次和暗部体积，让画面像经过精细修图软件处理后的成片。"
+    )
+
+    poster_prompt = (
+        "商业海报版：\n"
+        f"基于{context['style_name']}建立商业广告或产品海报视觉。"
+        "画面需要有明确视觉中心，主体突出，背景干净但有质感，光影层次清楚，色彩统一，留白合理。"
+        f"{context['palette_context']}{context['template_context']}"
+        f"整体氛围呈现{context['atmosphere']}，色彩方向为{target['color_direction']}，"
+        f"对比为{target['contrast']}，清晰度为{target['clarity']}，质感为{target['texture']}。"
+        "适合商业摄影、产品海报、品牌视觉或社交媒体主视觉；避免背景杂乱、廉价滤镜、文字区域拥挤和主体不清。"
+    )
+
+    realistic_prompt = (
+        "写实生成版：\n"
+        f"生成一张真实摄影质感的图像，整体风格参考{context['style_name']}，氛围为{context['atmosphere']}。"
+        f"{context['text_context']}{context['template_context']}{context['palette_context']}"
+        f"使用{target['light_feel']}，画面要有自然镜头感、真实空间关系、可信的材质细节和自然阴影。"
+        f"色温为{target['temperature']}，Tint 为{target['tint']}，对比为{target['contrast']}，饱和度为{target['saturation']}。"
+        "保持真实摄影而非插画感，避免过度锐化、塑料质感、不合理光影、AI 痕迹和过度 HDR。"
+    )
+
+    short_prompt = (
+        f"{context['style_name']}，{context['atmosphere']}，{target['color_direction']}，"
+        f"Temperature {target['temperature']}，Tint {target['tint']}，Exposure {target['exposure']}，"
+        f"Contrast {target['contrast']}，Highlights {target['highlights']}，Shadows {target['shadows']}，"
+        f"Texture {target['texture']}，Clarity {target['clarity']}，Vibrance {target['vibrance']}，"
+        f"Saturation {target['saturation']}，{target['light_feel']}，{context['palette_context']}"
+        "保留主体、构图、材质和真实光影，避免过曝、偏色、变形和杂乱背景。"
+    )
+
+    ultra_detailed_prompt = (
+        "超详细控制版：\n"
+        f"{final_prompt}\n\n"
+        "补充控制说明：\n"
+        f"1. 色彩结构：{context['palette_context']}\n"
+        f"2. 光线控制：使用{target['light_feel']}，保留自然阴影、主体轮廓光和空间层次。\n"
+        f"3. 构图控制：保留原始主体位置、画面重心、透视关系和关键物体，不随意裁切主体。\n"
+        f"4. 质感控制：Texture {target['texture']}，Clarity {target['clarity']}，Dehaze {target['dehaze']}，细节真实但不过度锐化。\n"
+        f"5. 明暗控制：Exposure {target['exposure']}，Contrast {target['contrast']}，Highlights {target['highlights']}，"
+        f"Shadows {target['shadows']}，Whites {target['whites']}，Blacks {target['blacks']}。\n"
+        f"6. 色彩强度：Vibrance {target['vibrance']}，Saturation {target['saturation']}，避免颜色失控和色彩断层。\n"
+        f"7. 保留项：{context['preserve_items']}。\n"
+        f"8. 避免项：{context['avoid_items']}，以及所有明显 AI 痕迹。"
+    )
+
+    return {
+        "image2 编辑版": image2_prompt,
+        "摄影调色版": color_grading_prompt,
+        "商业海报版": poster_prompt,
+        "写实生成版": realistic_prompt,
+        "简短版": short_prompt,
+        "超详细版": ultra_detailed_prompt,
+    }
 
 
 def build_negative_prompt(template_analysis=None):
@@ -1297,15 +2132,28 @@ def build_text_report_lines(text_analysis):
     if not text_analysis:
         return []
 
-    return [
+    lines = [
         f"- 色温：{text_analysis['color_temperature']}",
         f"- Tint：{text_analysis['tint']}",
         f"- 色调：{text_analysis['tone']}",
         f"- 明度倾向：{text_analysis['brightness']}",
         f"- 对比倾向：{text_analysis['contrast']}",
         f"- 氛围关键词：{'、'.join(text_analysis['atmosphere'])}",
-        "- 说明：文字模式属于推断型分析，不包含真实 RGB、直方图或颜色占比。",
     ]
+
+    if text_analysis.get("matched_scenes"):
+        lines.append(f"- 命中的场景类别：{'、'.join(text_analysis['matched_scenes'])}")
+        matched_scene_keywords = []
+        for scene_name, keywords in text_analysis.get("matched_keywords", {}).items():
+            matched_scene_keywords.append(f"{scene_name}：{'、'.join(keywords)}")
+        if matched_scene_keywords:
+            lines.append(f"- 命中的关键词：{'；'.join(matched_scene_keywords)}")
+    else:
+        lines.append("- 命中的场景类别：未命中特定场景")
+        lines.append("- 命中的关键词：未命中特定场景，当前文字仅提供搜索方向和风格方向")
+
+    lines.append("- 说明：文字模式属于推断型分析，不包含真实 RGB、直方图或颜色占比。")
+    return lines
 
 
 def build_palette_report_lines(image_analysis=None, text_analysis=None):
@@ -1323,13 +2171,10 @@ def build_palette_report_lines(image_analysis=None, text_analysis=None):
         lines.append("### 颜色结构说明")
         lines.append(image_analysis["color_structure"])
     elif text_analysis:
-        lines.append("### 推断型建议色板")
-        lines.append("这是根据文字关键词生成的建议色板，不是真实像素提取，也不代表真实颜色占比。")
-        for color in text_analysis["suggested_palette"]:
-            lines.append(
-                f"- {color['role']}：{color['description']}，"
-                f"{color['hex']}，{format_rgb(color['rgb'])}"
-            )
+        lines.append("### 文字灵感搜索辅助")
+        lines.append(f"用户输入：{text_analysis.get('raw_text', '')}")
+        lines.append(f"英文搜索关键词：{text_analysis.get('search_query_en', '')}")
+        lines.append("请先从搜索结果中手动保存一张参考图并上传，再生成真实色板和完整 prompt。")
 
     return lines
 
@@ -1521,6 +2366,9 @@ def render_template_visual(template, cover_path, palette_html):
 
 def initialize_session_state():
     defaults = {
+        "current_page": "home",
+        "active_mode": None,
+        "active_template_id": None,
         "image_analysis": None,
         "text_analysis": None,
         "current_template_analysis": None,
@@ -1528,8 +2376,11 @@ def initialize_session_state():
         "style_analysis": "",
         "final_prompt": "",
         "negative_prompt": "",
+        "multi_version_prompts": {},
+        "result_signature": "",
         "has_analysis": False,
         "user_text": "",
+        "search_reference_name": "",
     }
 
     for key, value in defaults.items():
@@ -1537,53 +2388,173 @@ def initialize_session_state():
             st.session_state[key] = value
 
 
-def save_analysis_result(mode, image_analysis, text_analysis, template_analysis, user_text):
-    target_style = get_target_style(image_analysis, text_analysis, template_analysis)
-    style_analysis = build_style_analysis(
-        mode,
-        image_analysis=image_analysis,
-        text_analysis=text_analysis,
-        template_analysis=template_analysis,
-        user_text=user_text,
-    )
-    final_prompt = build_prompt(
-        mode,
-        image_analysis=image_analysis,
-        text_analysis=text_analysis,
-        template_analysis=template_analysis,
-        user_text=user_text,
-    )
-    negative_prompt = build_negative_prompt(template_analysis)
+def set_current_page(page_name):
+    st.session_state.current_page = page_name
 
+
+def build_result_signature(active_mode, image_analysis, text_analysis, template_analysis, user_text, final_prompt):
+    image_part = "no-image"
+    if image_analysis:
+        image_part = "|".join(
+            [
+                str(image_analysis["width"]),
+                str(image_analysis["height"]),
+                format_rgb(image_analysis["average_rgb"]),
+                image_analysis.get("color_structure", ""),
+            ]
+        )
+
+    text_part = user_text or "no-text"
+    template_part = "no-template"
+    if template_analysis:
+        template_part = template_analysis["template"].get("template_id", template_analysis["template"]["name"])
+
+    raw_signature = "||".join([active_mode, image_part, text_part, template_part, final_prompt])
+    return hashlib.sha256(raw_signature.encode("utf-8")).hexdigest()[:16]
+
+
+def save_analysis_result(active_mode, image_analysis, text_analysis, template_analysis, user_text, search_reference_name=""):
+    if active_mode == "template_only":
+        image_analysis = None
+        text_analysis = None
+        user_text = ""
+    else:
+        template_analysis = None
+
+    mode_label = ACTIVE_MODE_LABELS[active_mode]
+    target_style = None if active_mode == "text_only" else get_target_style(image_analysis, text_analysis, template_analysis)
+    if active_mode == "text_only":
+        style_analysis = ""
+        final_prompt = ""
+        negative_prompt = ""
+        multi_version_prompts = {}
+    else:
+        style_analysis = build_style_analysis(
+            mode_label,
+            image_analysis=image_analysis,
+            text_analysis=text_analysis,
+            template_analysis=template_analysis,
+            user_text=user_text,
+        )
+        final_prompt = build_prompt(
+            mode_label,
+            image_analysis=image_analysis,
+            text_analysis=text_analysis,
+            template_analysis=template_analysis,
+            user_text=user_text,
+        )
+        negative_prompt = build_negative_prompt(template_analysis)
+        multi_version_prompts = build_multi_version_prompts(
+            image_analysis=image_analysis,
+            text_analysis=text_analysis,
+            template_analysis=template_analysis,
+            user_text=user_text,
+            final_prompt=final_prompt,
+        )
+    result_signature = build_result_signature(
+        active_mode,
+        image_analysis,
+        text_analysis,
+        template_analysis,
+        user_text,
+        final_prompt,
+    )
+
+    for state_key in list(st.session_state.keys()):
+        if state_key.startswith("multi_prompt_"):
+            del st.session_state[state_key]
+
+    st.session_state.active_mode = active_mode
+    st.session_state.active_template_id = (
+        template_analysis["template"].get("template_id") if template_analysis else None
+    )
     st.session_state.image_analysis = image_analysis
     st.session_state.text_analysis = text_analysis
     st.session_state.current_template_analysis = template_analysis
-    st.session_state.current_mode = mode
+    st.session_state.current_mode = mode_label
     st.session_state.style_analysis = style_analysis
     st.session_state.final_prompt = final_prompt
     st.session_state.negative_prompt = negative_prompt
+    st.session_state.multi_version_prompts = multi_version_prompts
+    st.session_state.result_signature = result_signature
     st.session_state.has_analysis = True
     st.session_state.user_text = user_text
+    st.session_state.search_reference_name = search_reference_name
 
     return target_style
 
 
-def render_analysis_results():
+def render_text_search_helper(text_analysis, user_text, show_upload_hint=True):
+    st.subheader("文字灵感搜索辅助")
+    st.write(f"用户输入：{user_text}")
+    st.write(f"英文搜索关键词：{text_analysis.get('search_query_en', '')}")
+
+    search_links = text_analysis.get("search_links", {})
+    if search_links:
+        button_columns = st.columns(3)
+        button_columns[0].link_button(
+            "在 Pinterest 搜索类似风格",
+            search_links["pinterest"],
+            use_container_width=True,
+        )
+        button_columns[1].link_button(
+            "在 Google Images 搜索类似风格",
+            search_links["google_images"],
+            use_container_width=True,
+        )
+        button_columns[2].link_button(
+            "在 Bing Images 搜索类似风格",
+            search_links["bing_images"],
+            use_container_width=True,
+        )
+
+    if show_upload_hint:
+        st.info("请从搜索结果中选择一张参考图并上传，app 将根据参考图提取真实色板和 prompt。")
+        st.caption("应用不会自动抓取或下载网络图片，只会分析你手动保存并上传的本地参考图。")
+
+
+def render_analysis_results(allowed_modes=None):
     image_analysis = st.session_state.image_analysis
     text_analysis = st.session_state.text_analysis
     template_analysis = st.session_state.current_template_analysis
-    target_style = get_target_style(image_analysis, text_analysis, template_analysis)
+    active_mode = st.session_state.active_mode
+
+    if allowed_modes and active_mode not in allowed_modes:
+        return
+
+    target_style = None if active_mode == "text_only" else get_target_style(image_analysis, text_analysis, template_analysis)
 
     st.divider()
     st.subheader("当前模式")
     st.info(st.session_state.current_mode)
 
+    if active_mode == "text_only" and text_analysis:
+        render_text_search_helper(text_analysis, st.session_state.user_text, show_upload_hint=True)
+        return
+
     if template_analysis:
-        st.info(f"当前套用模板：{template_analysis['template']['name']}")
+        st.write(f"当前模板：{template_analysis['template']['name']}")
+        st.caption("模板用途：使用 metadata 语义信息，并优先结合 cover 图片真实视觉分析生成结果。")
+        st.subheader("模板建议色板")
+        if template_analysis.get("palette_source") == "cover":
+            st.caption("模板建议色板来自 cover 图片真实主色提取和颜色占比。")
+        else:
+            st.caption("模板建议色板来自 metadata.json 的 palette 字段；如果为空，则使用内置 fallback 色板。")
+        show_color_palette(
+            template_analysis["palette"],
+            show_proportion=template_analysis.get("palette_source") == "cover",
+        )
+        if template_analysis.get("cover_analysis"):
+            st.subheader("模板 cover 图像分析")
+            st.write(build_template_visual_summary(template_analysis))
+            st.text(build_histogram_description(template_analysis["cover_analysis"]["style_estimate"]["histogram"]))
 
     if image_analysis:
         st.subheader("图片基础分析结果")
-        st.image(image_analysis["image"], caption="参考图片预览", use_container_width=True)
+        image_caption = "参考图片预览"
+        if active_mode == "text_search_image" and st.session_state.search_reference_name:
+            image_caption = f"搜索参考图预览：{st.session_state.search_reference_name}"
+        st.image(image_analysis["image"], caption=image_caption, use_container_width=True)
         st.write(f"图片宽高：{image_analysis['width']} x {image_analysis['height']}")
         st.write(f"平均 RGB：{format_rgb(image_analysis['average_rgb'])}")
         st.write(f"平均亮度估算：{image_analysis['style_estimate']['average_brightness']}")
@@ -1598,22 +2569,31 @@ def render_analysis_results():
         st.write(image_analysis["color_structure"])
 
     if text_analysis:
-        st.subheader("文字推断结果")
-        st.caption("文字模式属于推断型分析，不包含真实 RGB、直方图或颜色占比。")
+        if active_mode == "text_search_image":
+            render_text_search_helper(text_analysis, st.session_state.user_text, show_upload_hint=False)
+            if st.session_state.search_reference_name:
+                st.caption(f"当前搜索参考图：{st.session_state.search_reference_name}")
+
+        st.subheader("文字风格方向")
+        st.caption("文字输入用于提供风格方向和搜索关键词，不直接作为真实色板来源。")
         st.write(f"色温：{text_analysis['color_temperature']}")
         st.write(f"Tint：{text_analysis['tint']}")
         st.write(f"色调：{text_analysis['tone']}")
         st.write(f"明度倾向：{text_analysis['brightness']}")
         st.write(f"对比倾向：{text_analysis['contrast']}")
         st.write(f"氛围关键词：{'、'.join(text_analysis['atmosphere'])}")
+        if text_analysis.get("matched_scenes"):
+            st.write(f"命中的场景类别：{'、'.join(text_analysis['matched_scenes'])}")
+            matched_scene_keywords = []
+            for scene_name, keywords in text_analysis.get("matched_keywords", {}).items():
+                matched_scene_keywords.append(f"{scene_name}：{'、'.join(keywords)}")
+            st.write(f"命中的关键词：{'；'.join(matched_scene_keywords)}")
+        else:
+            st.write("命中的场景类别：未命中特定场景")
+            st.write("命中的关键词：未命中特定场景，当前文字仅提供搜索方向和风格方向")
 
         with st.expander("查看命中的关键词"):
             show_keyword_matches(text_analysis["matches"])
-
-        if not image_analysis and not template_analysis:
-            st.subheader("推断型建议色板")
-            st.caption("这是根据文字关键词生成的建议色板，不是真实像素提取，也不代表真实颜色占比。")
-            show_color_palette(text_analysis["suggested_palette"], show_proportion=False)
 
     if target_style:
         st.subheader("风格估算建议")
@@ -1636,6 +2616,20 @@ def render_analysis_results():
     with st.expander("复制友好版 prompt"):
         st.caption("展开后可使用代码块右上角的复制按钮，或直接选中文本复制。")
         st.code(st.session_state.final_prompt, language="text")
+
+    multi_prompts = st.session_state.multi_version_prompts
+    if multi_prompts:
+        st.subheader("多版本 Prompt 输出")
+        tab_names = list(multi_prompts.keys())
+        tabs = st.tabs(tab_names)
+        for tab, tab_name in zip(tabs, tab_names):
+            with tab:
+                st.text_area(
+                    f"可复制 {tab_name} prompt",
+                    value=multi_prompts[tab_name],
+                    height=360 if tab_name != "超详细版" else 520,
+                    key=f"multi_prompt_{st.session_state.result_signature}_{tab_name}",
+                )
 
     st.subheader("Negative prompt / 避免项")
     st.text_area("可复制 negative prompt", value=st.session_state.negative_prompt, height=160)
@@ -1713,20 +2707,12 @@ def render_template_gallery():
 
                 if st.button("使用此模板", key=f"use_template_{template_name}", use_container_width=True):
                     template_analysis = build_template_analysis(template)
-                    image_analysis = st.session_state.image_analysis if st.session_state.has_analysis else None
-                    text_analysis = st.session_state.text_analysis if st.session_state.has_analysis else None
-                    user_text = st.session_state.user_text if st.session_state.has_analysis else ""
-                    mode = get_input_mode(
-                        image_analysis is not None,
-                        text_analysis is not None,
-                        True,
-                    )
                     save_analysis_result(
-                        mode,
-                        image_analysis,
-                        text_analysis,
+                        "template_only",
+                        None,
+                        None,
                         template_analysis,
-                        user_text,
+                        "",
                     )
                     st.rerun()
 
@@ -1738,46 +2724,188 @@ def render_template_gallery():
                 st.markdown('<div class="template-card-spacer"></div>', unsafe_allow_html=True)
 
 
+def render_back_home_button():
+    if st.button("返回首页", key="back_to_home"):
+        set_current_page("home")
+        st.rerun()
+
+
+def render_home_page():
+    st.title("视觉风格提示词实验室 / Visual Style Prompt Lab")
+    st.write("选择一种工作方式，进入对应页面后再开始分析。")
+    st.caption("真实色板来自你上传的图片或模板 cover 图；文字输入用于风格方向和搜索灵感辅助。")
+
+    st.markdown(
+        """
+        <style>
+            .mode-entry-card {
+                min-height: 220px;
+                padding: 24px;
+                border-radius: 12px;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                background: rgba(255, 255, 255, 0.04);
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 12px;
+            }
+            .mode-entry-card h3 {
+                margin: 0;
+                font-size: 24px;
+            }
+            .mode-entry-card p {
+                margin: 0;
+                color: rgba(255, 255, 255, 0.78);
+                line-height: 1.6;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    image_column, text_column = st.columns(2)
+
+    with image_column:
+        st.markdown(
+            """
+            <div class="mode-entry-card">
+                <div>
+                    <h3>参考图片上传模式</h3>
+                    <p>上传一张本地参考图，直接提取主色、颜色占比、Lightroom 风格估算和完整 prompt。</p>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("进入参考图片上传模式", key="enter_image_mode", use_container_width=True):
+            set_current_page("image_mode")
+            st.rerun()
+
+    with text_column:
+        st.markdown(
+            """
+            <div class="mode-entry-card">
+                <div>
+                    <h3>文字灵感搜索辅助模式</h3>
+                    <p>先输入灵感文字，生成英文搜索关键词；再上传你手动保存的参考图，提取真实色板并生成 prompt。</p>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("进入文字灵感搜索辅助模式", key="enter_text_mode", use_container_width=True):
+            set_current_page("text_mode")
+            st.rerun()
+
+
+def render_image_mode_page():
+    render_back_home_button()
+    st.title("参考图片上传模式")
+    st.write("上传一张参考图片，生成本地分析结果和提示词。")
+
+    uploaded_file = st.file_uploader(
+        "上传参考图片",
+        type=["jpg", "jpeg", "png", "webp"],
+        key="image_mode_uploaded_file",
+    )
+    generate_button = st.button("生成分析", type="primary", key="generate_image_mode")
+
+    if generate_button:
+        if uploaded_file is None:
+            st.warning("请先上传一张参考图片。")
+        else:
+            image_analysis = analyze_image(uploaded_file)
+            save_analysis_result(
+                "image_only",
+                image_analysis,
+                None,
+                None,
+                "",
+            )
+
+    if st.session_state.has_analysis:
+        render_analysis_results(allowed_modes={"image_only", "template_only"})
+
+    render_template_gallery()
+
+
+def render_text_mode_page():
+    render_back_home_button()
+    st.title("文字灵感搜索辅助模式")
+    st.write("先输入灵感文字，生成搜索关键词；再上传你手动保存的搜索参考图，提取真实色板和 prompt。")
+
+    text_description = st.text_area(
+        "输入文字风格描述",
+        placeholder="例如：蒸汽波猫、贵州雨后苗寨、废土婚礼、赛博寺庙",
+        height=120,
+        key="text_mode_description",
+    )
+    generate_button = st.button("生成分析", type="primary", key="generate_text_mode")
+
+    if generate_button:
+        cleaned_text = text_description.strip()
+        if not cleaned_text:
+            st.warning("请先输入一段文字描述。")
+        else:
+            text_analysis = infer_text_style(cleaned_text)
+            save_analysis_result(
+                "text_only",
+                None,
+                text_analysis,
+                None,
+                cleaned_text,
+            )
+
+    if st.session_state.has_analysis:
+        render_analysis_results(allowed_modes={"text_only", "template_only"})
+
+    st.divider()
+    st.subheader("上传搜索参考图")
+    st.caption("从 Pinterest、Google Images 或 Bing Images 中手动保存一张参考图，再上传到这里进行本地分析。")
+
+    search_reference_file = st.file_uploader(
+        "上传搜索参考图（先从浏览器保存，再上传）",
+        type=["jpg", "jpeg", "png", "webp"],
+        key="text_mode_search_reference_file",
+    )
+    analyze_search_reference_button = st.button("使用搜索参考图生成真实分析", type="primary", key="analyze_search_reference")
+
+    if analyze_search_reference_button:
+        cleaned_text = text_description.strip()
+        if not cleaned_text:
+            st.warning("请先输入一段文字描述，再上传搜索参考图。")
+        elif search_reference_file is None:
+            st.warning("请先上传一张搜索参考图。")
+        else:
+            image_analysis = analyze_image(search_reference_file)
+            text_analysis = infer_text_style(cleaned_text)
+            save_analysis_result(
+                "text_search_image",
+                image_analysis,
+                text_analysis,
+                None,
+                cleaned_text,
+                search_reference_name=search_reference_file.name,
+            )
+            st.rerun()
+
+    if st.session_state.has_analysis:
+        render_analysis_results(allowed_modes={"text_search_image"})
+
+    render_template_gallery()
+
+
 enrich_style_templates()
 initialize_session_state()
 
-st.title("视觉风格提示词实验室 / Visual Style Prompt Lab")
-st.write("上传参考图或输入文字描述，生成风格分析和提示词。")
-st.caption("以下为基于像素或文字关键词的方向性估算，不等同于精确修图软件滑块数值。")
+current_page = st.session_state.current_page
 
-uploaded_file = st.file_uploader(
-    "上传参考图片",
-    type=["jpg", "jpeg", "png", "webp"],
-)
-
-text_description = st.text_area(
-    "输入文字风格描述",
-    placeholder="例如：日式清新冷色调，海边健身房，自然光，空气感强，画面干净",
-    height=120,
-)
-
-generate_button = st.button("生成分析", type="primary")
-
-if generate_button:
-    has_image = uploaded_file is not None
-    cleaned_text = text_description.strip()
-    has_text = bool(cleaned_text)
-    mode = get_input_mode(has_image, has_text)
-
-    if mode is None:
-        st.warning("请至少上传一张参考图片，或输入一段文字描述。也可以在页面底部直接使用模板生成基准提示词。")
-    else:
-        image_analysis = analyze_image(uploaded_file) if has_image else None
-        text_analysis = infer_text_style(cleaned_text) if has_text else None
-        save_analysis_result(
-            mode,
-            image_analysis,
-            text_analysis,
-            None,
-            cleaned_text,
-        )
-
-if st.session_state.has_analysis:
-    render_analysis_results()
-
-render_template_gallery()
+if current_page == "home":
+    render_home_page()
+elif current_page == "image_mode":
+    render_image_mode_page()
+elif current_page == "text_mode":
+    render_text_mode_page()
+else:
+    set_current_page("home")
+    st.rerun()
