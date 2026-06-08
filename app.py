@@ -19,6 +19,7 @@ st.set_page_config(
 
 PROJECT_ROOT = Path(__file__).parent
 TEMPLATE_ASSETS_DIR = PROJECT_ROOT / "assets" / "templates"
+DONATE_ASSETS_DIR = PROJECT_ROOT / "assets" / "donate"
 PINTEREST_SEARCH_BASE_URL = "https://www.pinterest.com/search/pins/?q="
 GOOGLE_IMAGES_SEARCH_BASE_URL = "https://www.google.com/search?tbm=isch&q="
 BING_IMAGES_SEARCH_BASE_URL = "https://www.bing.com/images/search?q="
@@ -1370,6 +1371,22 @@ def hex_to_rgb(hex_value):
     return tuple(int(clean_hex[index : index + 2], 16) for index in (0, 2, 4))
 
 
+def normalize_theme_color(color_value, fallback):
+    if isinstance(color_value, str) and color_value.strip():
+        return color_value.strip()
+    return fallback
+
+
+def color_with_alpha(color_value, alpha, fallback):
+    normalized = normalize_theme_color(color_value, fallback)
+    if normalized.startswith("#") and len(normalized) == 4:
+        normalized = "#" + "".join(character * 2 for character in normalized[1:])
+    if normalized.startswith("#") and len(normalized) == 7:
+        red, green, blue = hex_to_rgb(normalized)
+        return f"rgba({red}, {green}, {blue}, {alpha})"
+    return normalized
+
+
 def template_to_palette(template):
     colors = []
     roles = ["建议主色", "建议辅助色", "建议高光色", "建议阴影色", "建议黑位"]
@@ -2364,9 +2381,68 @@ def render_template_visual(template, cover_path, palette_html):
         st.markdown(f'<div class="template-palette">{palette_html}</div>', unsafe_allow_html=True)
 
 
+def get_donate_asset_path(filename):
+    return DONATE_ASSETS_DIR / filename
+
+
+def use_template(template, navigate_page=None):
+    template_analysis = build_template_analysis(template)
+    save_analysis_result(
+        "template_only",
+        None,
+        None,
+        template_analysis,
+        "",
+    )
+    if navigate_page:
+        set_current_page(navigate_page)
+    st.rerun()
+
+
+def render_template_cards(
+    key_prefix,
+    show_pinterest_button=True,
+    button_label="使用此模板",
+    navigate_page_on_use=None,
+):
+    template_items = [
+        (name, template)
+        for name, template in STYLE_TEMPLATES.items()
+        if template is not None
+    ]
+
+    for row_start in range(0, len(template_items), 3):
+        columns = st.columns(3)
+        for column, (template_name, template) in zip(columns, template_items[row_start : row_start + 3]):
+            with column:
+                cover_path = get_template_cover_path(template)
+                palette_html = "".join(
+                    f'<div class="template-color" style="background:{hex_value};"></div>'
+                    for hex_value in template["palette"]
+                )
+                display_name = get_template_display_name(template_name)
+                display_tags = get_compact_tags(template)
+
+                render_template_visual(template, cover_path, palette_html)
+                st.markdown(f"**{display_name}**")
+                st.caption(display_tags)
+
+                if st.button(button_label, key=f"{key_prefix}_use_template_{template_name}", use_container_width=True):
+                    use_template(template, navigate_page=navigate_page_on_use)
+
+                if show_pinterest_button:
+                    st.link_button(
+                        "在 Pinterest 搜索类似风格",
+                        template["pinterest_search_url"],
+                        use_container_width=True,
+                    )
+                st.markdown('<div class="template-card-spacer"></div>', unsafe_allow_html=True)
+
+
 def initialize_session_state():
     defaults = {
         "current_page": "home",
+        "donate_page_locked": False,
         "active_mode": None,
         "active_template_id": None,
         "image_analysis": None,
@@ -2682,96 +2758,211 @@ def render_template_gallery():
             "将图片保存到对应模板文件夹，并命名为 "
             "`cover.jpg`、`cover.png` 或 `cover.webp`，刷新页面后即可显示。"
         )
-
-    template_items = [
-        (name, template)
-        for name, template in STYLE_TEMPLATES.items()
-        if template is not None
-    ]
-
-    for row_start in range(0, len(template_items), 3):
-        columns = st.columns(3)
-        for column, (template_name, template) in zip(columns, template_items[row_start : row_start + 3]):
-            with column:
-                cover_path = get_template_cover_path(template)
-                palette_html = "".join(
-                    f'<div class="template-color" style="background:{hex_value};"></div>'
-                    for hex_value in template["palette"]
-                )
-                display_name = get_template_display_name(template_name)
-                display_tags = get_compact_tags(template)
-
-                render_template_visual(template, cover_path, palette_html)
-                st.markdown(f"**{display_name}**")
-                st.caption(display_tags)
-
-                if st.button("使用此模板", key=f"use_template_{template_name}", use_container_width=True):
-                    template_analysis = build_template_analysis(template)
-                    save_analysis_result(
-                        "template_only",
-                        None,
-                        None,
-                        template_analysis,
-                        "",
-                    )
-                    st.rerun()
-
-                st.link_button(
-                    "在 Pinterest 搜索类似风格",
-                    template["pinterest_search_url"],
-                    use_container_width=True,
-                )
-                st.markdown('<div class="template-card-spacer"></div>', unsafe_allow_html=True)
+    render_template_cards("gallery", show_pinterest_button=True)
 
 
-def render_back_home_button():
-    if st.button("返回首页", key="back_to_home"):
-        set_current_page("home")
+def render_donate_nav_button(button_key="top_donate_button"):
+    if st.button("打赏我", key=button_key):
+        st.session_state.donate_page_locked = True
+        set_current_page("donate")
         st.rerun()
 
 
-def render_home_page():
-    st.title("视觉风格提示词实验室 / Visual Style Prompt Lab")
-    st.write("选择一种工作方式，进入对应页面后再开始分析。")
-    st.caption("真实色板来自你上传的图片或模板 cover 图；文字输入用于风格方向和搜索灵感辅助。")
-
+def render_page_nav(show_home=False, show_donate=True, prefix="page"):
     st.markdown(
         """
         <style>
+            div[data-testid="stButton"] > button {
+                white-space: nowrap;
+            }
+            .top-nav-spacer {
+                height: 4px;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    if show_home and show_donate:
+        home_column, donate_column, _ = st.columns([0.17, 0.13, 0.70])
+        with home_column:
+            if st.button("返回首页", key=f"{prefix}_back_home"):
+                st.session_state.donate_page_locked = False
+                set_current_page("home")
+                st.rerun()
+        with donate_column:
+            render_donate_nav_button(button_key=f"{prefix}_donate")
+    elif show_home:
+        home_column, _ = st.columns([0.17, 0.83])
+        with home_column:
+            if st.button("返回首页", key=f"{prefix}_back_home"):
+                st.session_state.donate_page_locked = False
+                set_current_page("home")
+                st.rerun()
+    elif show_donate:
+        donate_column, _ = st.columns([0.13, 0.87])
+        with donate_column:
+            render_donate_nav_button(button_key=f"{prefix}_donate")
+
+    st.markdown('<div class="top-nav-spacer"></div>', unsafe_allow_html=True)
+
+
+def render_home_page():
+    render_page_nav(show_home=False, show_donate=True, prefix="home")
+    st.markdown(
+        """
+        <style>
+            .home-hero {
+                max-width: 1080px;
+                margin: 0 auto 28px auto;
+                padding: 34px 36px;
+                border-radius: 20px;
+                color: var(--text-color);
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                background:
+                    linear-gradient(180deg, rgba(127, 127, 127, 0.03), rgba(127, 127, 127, 0.01)),
+                    var(--secondary-background-color);
+                box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
+            }
+            .home-hero h1 {
+                margin: 0 0 12px 0;
+                font-size: 42px;
+                line-height: 1.1;
+                color: var(--text-color);
+            }
+            .home-hero .hero-subtitle {
+                margin: 0 0 14px 0;
+                font-size: 18px;
+                color: var(--text-color);
+                opacity: 0.92;
+                line-height: 1.65;
+            }
+            .home-hero .hero-note {
+                margin: 0;
+                color: var(--text-color);
+                opacity: 0.76;
+                line-height: 1.7;
+            }
+            .mode-section {
+                max-width: 1080px;
+                margin: 0 auto;
+            }
             .mode-entry-card {
-                min-height: 220px;
-                padding: 24px;
-                border-radius: 12px;
-                border: 1px solid rgba(255, 255, 255, 0.12);
-                background: rgba(255, 255, 255, 0.04);
+                height: 300px;
+                padding: 28px 28px 24px 28px;
+                border-radius: 18px;
+                color: var(--text-color);
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                background: var(--secondary-background-color);
                 display: flex;
                 flex-direction: column;
-                justify-content: space-between;
+                box-shadow: 0 16px 34px rgba(0, 0, 0, 0.10);
+                transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+            }
+            .mode-entry-card:hover {
+                transform: translateY(-4px);
+                border-color: var(--primary-color);
+                box-shadow: 0 22px 42px rgba(0, 0, 0, 0.14);
+            }
+            .mode-entry-card-inner {
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+                gap: 16px;
+            }
+            .mode-entry-card-copy {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
                 gap: 12px;
+            }
+            .mode-entry-card-title {
+                min-height: 68px;
+                display: flex;
+                align-items: flex-start;
             }
             .mode-entry-card h3 {
                 margin: 0;
-                font-size: 24px;
+                font-size: 28px;
+                line-height: 1.2;
+                color: var(--text-color);
             }
-            .mode-entry-card p {
+            .mode-entry-card-description {
+                flex: 1;
+                min-height: 96px;
+                display: flex;
+                align-items: flex-start;
+            }
+            .mode-entry-card-description p {
                 margin: 0;
-                color: rgba(255, 255, 255, 0.78);
+                color: var(--text-color);
+                opacity: 0.8;
                 line-height: 1.6;
+            }
+            .mode-badge {
+                display: inline-flex;
+                width: fit-content;
+                padding: 6px 12px;
+                border-radius: 999px;
+                background: var(--background-color);
+                color: var(--text-color);
+                opacity: 0.88;
+                font-size: 12px;
+                letter-spacing: 0;
+                border: 1px solid rgba(128, 128, 128, 0.25);
+            }
+            .template-preview-section {
+                max-width: 1080px;
+                margin: 28px auto 0 auto;
+                color: var(--text-color);
+            }
+            .template-preview-section h2 {
+                margin-bottom: 8px;
+                color: var(--text-color);
+            }
+            .template-preview-section p {
+                color: var(--text-color);
+                opacity: 0.76;
+                line-height: 1.7;
+                margin-top: 0;
             }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
-    image_column, text_column = st.columns(2)
+    st.markdown(
+        """
+        <div class="home-hero">
+            <h1>视觉风格提示词实验室</h1>
+            <p class="hero-subtitle">上传参考图、搜索灵感图或选择模板，把视觉风格转成可复制的提示词。</p>
+            <p class="hero-note">真实色板来自上传图片或模板 cover 图；文字输入用于风格方向和搜索灵感辅助。</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("如何使用？", expanded=False):
+        st.write("如果你已经有参考图：进入“参考图片上传模式”，上传本地图片，系统会提取真实主色、颜色占比、Lightroom 风格估算，并生成提示词。")
+        st.write("如果你只有一个风格想法：进入“文字灵感搜索辅助模式”，输入文字描述，系统会生成搜索关键词。你可以去 Pinterest / Google Images / Bing Images 找参考图，保存后再上传分析。")
+        st.write("如果你想直接从风格模板开始：在首页或页面底部的“模板图库 / 风格灵感区”点击模板，系统会读取模板 cover 图和 metadata，生成模板专属色板与提示词。")
+        st.write("注意：真实色板主要来自图片分析，包括你上传的参考图或模板 cover 图；文字主要用于风格方向和搜索辅助。")
+
+    left_spacer, image_column, text_column, right_spacer = st.columns([0.12, 1, 1, 0.12])
 
     with image_column:
         st.markdown(
             """
             <div class="mode-entry-card">
-                <div>
-                    <h3>参考图片上传模式</h3>
-                    <p>上传一张本地参考图，直接提取主色、颜色占比、Lightroom 风格估算和完整 prompt。</p>
+                <div class="mode-entry-card-inner">
+                    <div class="mode-entry-card-copy">
+                        <div class="mode-badge">本地图片分析</div>
+                        <div class="mode-entry-card-title">
+                            <h3>参考图片上传模式</h3>
+                        </div>
+                        <div class="mode-entry-card-description">
+                            <p>上传一张本地参考图，直接提取主色、颜色占比、Lightroom 风格估算和完整 prompt。</p>
+                        </div>
+                    </div>
                 </div>
             </div>
             """,
@@ -2785,9 +2976,16 @@ def render_home_page():
         st.markdown(
             """
             <div class="mode-entry-card">
-                <div>
-                    <h3>文字灵感搜索辅助模式</h3>
-                    <p>先输入灵感文字，生成英文搜索关键词；再上传你手动保存的参考图，提取真实色板并生成 prompt。</p>
+                <div class="mode-entry-card-inner">
+                    <div class="mode-entry-card-copy">
+                        <div class="mode-badge">文字灵感辅助</div>
+                        <div class="mode-entry-card-title">
+                            <h3>文字灵感搜索辅助模式</h3>
+                        </div>
+                        <div class="mode-entry-card-description">
+                            <p>先输入灵感文字，生成英文搜索关键词；再上传你手动保存的参考图，提取真实色板并生成 prompt。</p>
+                        </div>
+                    </div>
                 </div>
             </div>
             """,
@@ -2797,9 +2995,203 @@ def render_home_page():
             set_current_page("text_mode")
             st.rerun()
 
+    st.markdown(
+        """
+        <div class="template-preview-section">
+            <h2>模板图库 / 风格灵感区</h2>
+            <p>也可以直接从模板开始。模板会读取本地 cover 图片和 metadata，生成模板专属色板与提示词。</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+        <style>
+            .template-cover {
+                width: 100%;
+                height: 210px;
+                overflow: hidden;
+                border-radius: 10px;
+                border: 1px solid rgba(0, 0, 0, 0.12);
+                margin-bottom: 12px;
+                background: rgba(128, 128, 128, 0.08);
+            }
+            .template-cover img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
+            .template-palette {
+                display: flex;
+                height: 210px;
+                overflow: hidden;
+                border-radius: 10px;
+                margin-bottom: 12px;
+                border: 1px solid rgba(0, 0, 0, 0.12);
+            }
+            .template-color {
+                flex: 1;
+            }
+            .template-card-spacer {
+                height: 8px;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    render_template_cards(
+        "home_preview",
+        show_pinterest_button=False,
+        button_label="使用此模板",
+        navigate_page_on_use="template_mode",
+    )
+
+
+def render_donate_page():
+    render_page_nav(show_home=True, show_donate=False, prefix="donate")
+    st.title("支持这个小工具继续进化")
+    st.write("如果这个小工具帮你节省了时间，或者给了你一点灵感，欢迎用一杯咖啡的方式支持继续打磨。")
+    st.caption("收款码图片仅从本地 assets/donate 目录读取，不会联网，也不会上传任何图片。")
+
+    st.markdown(
+        """
+        <style>
+            .donate-hero-card {
+                margin-bottom: 20px;
+                padding: 20px 22px;
+                border-radius: 18px;
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                background:
+                    linear-gradient(180deg, rgba(127, 127, 127, 0.03), rgba(127, 127, 127, 0.01)),
+                    var(--secondary-background-color);
+                color: var(--text-color);
+                box-shadow: 0 16px 34px rgba(0, 0, 0, 0.08);
+            }
+            .donate-hero-card p {
+                margin: 0;
+                color: var(--text-color);
+                opacity: 0.8;
+                line-height: 1.7;
+            }
+            .donate-qr-card {
+                height: 100%;
+                padding: 18px;
+                border-radius: 18px;
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                background: var(--secondary-background-color);
+                color: var(--text-color);
+                box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+            }
+            .donate-qr-card h3 {
+                margin: 0 0 12px 0;
+                color: var(--text-color);
+            }
+            .donate-qr-card p {
+                margin: 0;
+                color: var(--text-color);
+                opacity: 0.78;
+                line-height: 1.6;
+            }
+            .donate-decoration {
+                margin-top: 28px;
+            }
+            .donate-template-cover {
+                width: 100%;
+                height: 170px;
+                overflow: hidden;
+                border-radius: 12px;
+                border: 1px solid rgba(128, 128, 128, 0.22);
+                background: rgba(127, 127, 127, 0.08);
+                margin-bottom: 14px;
+            }
+            .donate-template-cover img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
+            .donate-template-palette {
+                display: flex;
+                height: 170px;
+                overflow: hidden;
+                border-radius: 12px;
+                border: 1px solid rgba(128, 128, 128, 0.22);
+                margin-bottom: 14px;
+            }
+            .donate-template-color {
+                flex: 1;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+        <div class="donate-hero-card">
+            <p>你的支持会优先用在模板整理、视觉分析体验打磨和更多摄影工作流细节优化上。谢谢你让这个小工具继续长大。</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    donate_columns = st.columns(2)
+    donate_items = [
+        ("微信", "wechat_pay.jpg", "请将微信收款码保存为 assets/donate/wechat_pay.jpg"),
+        ("支付宝", "alipay_pay.jpg", "请将支付宝收款码保存为 assets/donate/alipay_pay.jpg"),
+    ]
+
+    for column, (label, filename, placeholder_text) in zip(donate_columns, donate_items):
+        with column:
+            st.markdown(f'<div class="donate-qr-card"><h3>{label}</h3>', unsafe_allow_html=True)
+            qr_path = get_donate_asset_path(filename)
+            if qr_path.exists():
+                st.image(str(qr_path), use_container_width=True)
+            else:
+                st.info(placeholder_text)
+            st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown('<div class="donate-decoration"></div>', unsafe_allow_html=True)
+
+    template_items = [
+        (name, template)
+        for name, template in STYLE_TEMPLATES.items()
+        if template is not None
+    ][:9]
+
+    for row_start in range(0, len(template_items), 3):
+        columns = st.columns(3)
+        for column, (template_name, template) in zip(columns, template_items[row_start : row_start + 3]):
+            with column:
+                cover_path = get_template_cover_path(template)
+                display_name = get_template_display_name(template_name)
+                display_tags = get_compact_tags(template, max_count=3)
+
+                if cover_path:
+                    image_suffix = Path(cover_path).suffix.lower()
+                    mime_type = "image/png" if image_suffix == ".png" else "image/webp" if image_suffix == ".webp" else "image/jpeg"
+                    encoded_image = base64.b64encode(Path(cover_path).read_bytes()).decode("utf-8")
+                    st.markdown(
+                        f"""
+                        <div class="donate-template-cover">
+                            <img src="data:{mime_type};base64,{encoded_image}" alt="{template['name']}">
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    palette_html = "".join(
+                        f'<div class="donate-template-color" style="background:{hex_value};"></div>'
+                        for hex_value in template["palette"]
+                    )
+                    st.markdown(f'<div class="donate-template-palette">{palette_html}</div>', unsafe_allow_html=True)
+    st.session_state.donate_page_locked = False
+
 
 def render_image_mode_page():
-    render_back_home_button()
+    render_page_nav(show_home=True, show_donate=True, prefix="image_mode")
     st.title("参考图片上传模式")
     st.write("上传一张参考图片，生成本地分析结果和提示词。")
 
@@ -2830,7 +3222,7 @@ def render_image_mode_page():
 
 
 def render_text_mode_page():
-    render_back_home_button()
+    render_page_nav(show_home=True, show_donate=True, prefix="text_mode")
     st.title("文字灵感搜索辅助模式")
     st.write("先输入灵感文字，生成搜索关键词；再上传你手动保存的搜索参考图，提取真实色板和 prompt。")
 
@@ -2895,10 +3287,25 @@ def render_text_mode_page():
     render_template_gallery()
 
 
+def render_template_mode_page():
+    render_page_nav(show_home=True, show_donate=True, prefix="template_mode")
+    st.title("模板模式")
+    st.write("当前结果仅基于模板 cover 图片和 metadata 生成，不读取首页或其他页面的图片与文字输入。")
+
+    if st.session_state.has_analysis:
+        render_analysis_results(allowed_modes={"template_only"})
+
+    render_template_gallery()
+
+
 enrich_style_templates()
 initialize_session_state()
 
 current_page = st.session_state.current_page
+
+if current_page == "donate" and not st.session_state.get("donate_page_locked", False):
+    set_current_page("home")
+    current_page = "home"
 
 if current_page == "home":
     render_home_page()
@@ -2906,6 +3313,10 @@ elif current_page == "image_mode":
     render_image_mode_page()
 elif current_page == "text_mode":
     render_text_mode_page()
+elif current_page == "template_mode":
+    render_template_mode_page()
+elif current_page == "donate":
+    render_donate_page()
 else:
     set_current_page("home")
     st.rerun()
